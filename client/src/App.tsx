@@ -12,6 +12,7 @@ import Dashboard from "@/pages/dashboard";
 import CheckIn from "@/pages/checkin";
 import Settings from "@/pages/settings";
 import MilestoneDetail from "@/pages/milestone-detail";
+import DailyLogPage from "@/pages/daily-log";
 import NotFound from "@/pages/not-found";
 
 function AppRouter() {
@@ -57,6 +58,7 @@ function AppRouter() {
       <Route path="/checkin" component={CheckIn} />
       <Route path="/settings" component={Settings} />
       <Route path="/milestone/:id" component={MilestoneDetail} />
+      <Route path="/daily-log" component={DailyLogPage} />
       <Route>
         <Redirect to="/" />
       </Route>

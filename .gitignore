@@ -8,3 +8,5 @@ vite.config.ts.*
 *.db-shm
 *.db-wal
 .env
+*.db
+*.sqlite

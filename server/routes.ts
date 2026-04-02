@@ -348,53 +348,66 @@ export async function registerRoutes(
           break;
         }
         case 2: {
-          // Health History
-          storage.saveProfile(userId, {
-            healthHistory: body.healthHistory,
-            familyHistory: body.familyHistory,
-          });
-          break;
-        }
-        case 3: {
-          // Past Attempts
-          storage.saveProfile(userId, {
-            exerciseHistory: body.exerciseHistory,
-            dietHistory: body.dietHistory,
-            pastAttemptsWorked: body.pastAttemptsWorked,
-          });
-          break;
-        }
-        case 4: {
-          // Conditions, Pain, Medications
+          // Health History (merged: conditions + family history + medications)
           if (body.conditions) {
             storage.saveConditions(userId, body.conditions);
-          }
-          if (body.painAreas) {
-            storage.savePainAreas(userId, body.painAreas);
           }
           if (body.medications) {
             storage.saveMedications(userId, body.medications);
           }
+          // Store family conditions and structured health data in profile
+          storage.saveProfile(userId, {
+            healthHistory: body.healthHistory || "",
+            familyHistory: body.familyHistory || "",
+          });
           break;
         }
-        case 5: {
-          // Lifestyle
+        case 3: {
+          // Pain Areas
+          if (body.painAreas) {
+            storage.savePainAreas(userId, body.painAreas);
+          }
+          break;
+        }
+        case 4: {
+          // Exercise & Activity
           storage.saveProfile(userId, {
-            activityLevel: body.activityLevel,
-            exerciseComfort: body.exerciseComfort,
-            currentEating: body.currentEating,
-            sleepStress: body.sleepStress,
-            constraints: body.constraints,
+            activityLevel: body.occupationActivity || body.activityLevel || "",
+            exerciseComfort: body.exerciseComfort || "",
+            exerciseHistory: body.exerciseHistoryOption || body.exerciseHistory || "",
           });
           if (body.activities) {
             storage.saveActivities(userId, body.activities);
           }
+          break;
+        }
+        case 5: {
+          // Diet & Eating
           if (body.dietaryPrefs) {
             storage.saveDietaryPrefs(userId, body.dietaryPrefs);
           }
+          storage.saveProfile(userId, {
+            currentEating: body.currentEating || "",
+            dietHistory: body.dietHistory || "",
+          });
           break;
         }
         case 6: {
+          // Sleep, Stress & Constraints
+          storage.saveProfile(userId, {
+            sleepStress: body.sleepStress || "",
+            constraints: body.constraints || "",
+          });
+          break;
+        }
+        case 7: {
+          // What Worked
+          storage.saveProfile(userId, {
+            pastAttemptsWorked: body.pastAttemptsWorked || "",
+          });
+          break;
+        }
+        case 8: {
           // Goals
           if (body.goals) {
             storage.saveGoals(userId, body.goals);
@@ -406,8 +419,8 @@ export async function registerRoutes(
           });
           break;
         }
-        case 7: {
-          // Calibration
+        case 9: {
+          // Self-Assessment / Calibration
           storage.saveProfile(userId, {
             nutritionKnowledge: body.nutritionKnowledge,
             exerciseKnowledge: body.exerciseKnowledge,
@@ -417,14 +430,14 @@ export async function registerRoutes(
           });
           break;
         }
-        case 8: {
+        case 10: {
           // Milestones
           if (body.milestones) {
             storage.saveMilestones(userId, body.milestones);
           }
           break;
         }
-        case 9: {
+        case 11: {
           // Review — no new data to save
           break;
         }
@@ -434,7 +447,7 @@ export async function registerRoutes(
       }
 
       // Advance onboarding step
-      const nextStep = Math.min(stepNumber + 1, 10);
+      const nextStep = Math.min(stepNumber + 1, 12);
       storage.updateOnboardingStep(userId, nextStep);
 
       res.json({ success: true, nextStep });
@@ -653,6 +666,50 @@ export async function registerRoutes(
       }
       const updated = storage.getCheckIn(id);
       res.json({ checkIn: updated });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // ==================== DAILY LOG ====================
+
+  // GET /api/daily-log/:date — get log for a specific date
+  app.get("/api/daily-log/:date", extractUser, (req: Request, res: Response) => {
+    try {
+      const date = req.params.date as string;
+      const log = storage.getDailyLog(req.user!.id, date);
+      res.json({ log: log || null });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // GET /api/daily-logs?start=YYYY-MM-DD&end=YYYY-MM-DD — get range
+  app.get("/api/daily-logs", extractUser, (req: Request, res: Response) => {
+    try {
+      const start = req.query.start as string;
+      const end = req.query.end as string;
+      if (!start || !end) {
+        res.status(400).json({ message: "start and end query params required" });
+        return;
+      }
+      const logs = storage.getDailyLogs(req.user!.id, start, end);
+      res.json({ logs });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // POST /api/daily-log — upsert a daily log
+  app.post("/api/daily-log", extractUser, (req: Request, res: Response) => {
+    try {
+      const { date, ...fields } = req.body;
+      if (!date) {
+        res.status(400).json({ message: "date is required" });
+        return;
+      }
+      const log = storage.upsertDailyLog({ userId: req.user!.id, date, ...fields });
+      res.json({ log });
     } catch (err: any) {
       res.status(500).json({ message: err.message || "Server error" });
     }

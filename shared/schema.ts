@@ -1,4 +1,5 @@
-import { sqliteTable, text, integer } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, real } from "drizzle-orm/sqlite-core";
+import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -231,6 +232,33 @@ export const notificationPrefs = sqliteTable("notification_prefs", {
   maxPerDay: integer("max_per_day").default(3),
 });
 
+// ==================== DAILY LOG ====================
+
+export const dailyLogs = sqliteTable("daily_logs", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: integer("user_id").notNull(),
+  date: text("date").notNull(),
+  calories: integer("calories"),
+  protein: integer("protein"),
+  carbs: integer("carbs"),
+  fat: integer("fat"),
+  sugar: integer("sugar"),
+  fiber: integer("fiber"),
+  waterMl: integer("water_ml"),
+  steps: integer("steps"),
+  activeMinutes: integer("active_minutes"),
+  activityType: text("activity_type"),
+  medication: text("medication"),
+  sleepHours: real("sleep_hours"),
+  sleepQuality: integer("sleep_quality"),
+  stressLevel: integer("stress_level"),
+  mood: integer("mood"),
+  energyLevel: integer("energy_level"),
+  painLevel: integer("pain_level"),
+  notes: text("notes"),
+  createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`),
+});
+
 // ==================== AUTH: PHONE OTP ====================
 
 export const phoneOtps = sqliteTable("phone_otps", {
@@ -285,6 +313,11 @@ export type WeeklyReview = typeof weeklyReviews.$inferSelect;
 export type MilestoneHistoryEntry = typeof milestoneHistory.$inferSelect;
 export type CalibrationSnapshot = typeof calibrationSnapshots.$inferSelect;
 export type NotificationPref = typeof notificationPrefs.$inferSelect;
+
+// Daily Log types
+export const insertDailyLogSchema = createInsertSchema(dailyLogs).omit({ id: true, createdAt: true });
+export type DailyLog = typeof dailyLogs.$inferSelect;
+export type InsertDailyLog = z.infer<typeof insertDailyLogSchema>;
 
 // Auth types
 export type PhoneOtp = typeof phoneOtps.$inferSelect;

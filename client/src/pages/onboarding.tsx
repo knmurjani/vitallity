@@ -11,10 +11,11 @@ import {
 
 // ─── Phase / Step Config ─────────────────────────────────────
 const PHASES = [
-  { label: "Background", steps: [1, 2, 3] },
-  { label: "Current", steps: [4, 5] },
-  { label: "Goals", steps: [6, 7] },
-  { label: "Plan", steps: [8, 9] },
+  { label: "About You", steps: [1, 2] },
+  { label: "Body & Movement", steps: [3, 4] },
+  { label: "Food & Lifestyle", steps: [5, 6] },
+  { label: "What Worked", steps: [7] },
+  { label: "Goals & Plan", steps: [8, 9, 10, 11] },
 ];
 
 function getPhaseForStep(step: number) {
@@ -110,7 +111,152 @@ const MILESTONE_SUGGESTIONS: Record<string, { title: string; target: string; tim
   },
 };
 
+// ─── Option Arrays ───────────────────────────────────────────
+
+const healthConditionOptions = [
+  "Asthma", "Type 2 Diabetes", "Type 1 Diabetes", "Hypertension",
+  "Heart Condition", "Thyroid", "PCOD/PCOS", "Fibromyalgia",
+  "Arthritis", "Chronic Back Pain", "Knee Issues", "ACL Surgery",
+  "Knee Replacement", "IBS/Digestive Issues", "Chronic Migraine",
+  "Depression/Anxiety", "Sleep Apnea", "Sciatica",
+  "Cervical Spondylosis", "Lumbar Spondylosis",
+  "Compressed Nerve", "None currently",
+];
+
+const durationOptions = [
+  { label: "< 1 year" }, { label: "1-3 years" },
+  { label: "3-5 years" }, { label: "5-10 years" },
+  { label: "10+ years" }, { label: "Since childhood" },
+];
+
+const acuteOptions = [
+  "Lumbar Spondylosis", "Cervical Spondylosis", "Sciatica", "Herniated Disc",
+  "Plantar Fasciitis", "Frozen Shoulder", "Carpal Tunnel", "Tennis Elbow",
+  "Rotator Cuff Injury", "Shin Splints", "ACL/MCL Injury", "Active Migraine",
+  "Cold/Flu", "Viral Fever", "Sprained Ankle", "Fracture (healing)",
+  "Post-Surgery Recovery", "Pregnancy", "Postpartum",
+];
+
+const familyHistoryOptions = [
+  "Diabetes", "Heart Disease", "Hypertension/High BP",
+  "Cancer", "Thyroid", "Obesity", "Stroke",
+  "Kidney Disease", "Mental Health Conditions",
+  "Autoimmune Disorders", "None known",
+];
+
+const painOptions = [
+  "Head", "Neck", "Left Shoulder", "Right Shoulder", "Chest",
+  "Upper Back", "Abdomen", "Lower Back",
+  "Left Hip", "Right Hip", "Left Wrist", "Right Wrist",
+  "Left Knee", "Right Knee", "Left Ankle", "Right Ankle",
+  "Full Body", "None",
+];
+
+const occupationActivityOptions = [
+  { label: "Desk/Office Job", description: "Mostly sitting -- computer, meetings, desk work" },
+  { label: "Light On-Feet", description: "Some walking -- teaching, retail, light supervising" },
+  { label: "Moderately Physical", description: "Regular movement -- nursing, warehouse, service industry" },
+  { label: "Heavy Physical", description: "Intense labor -- construction, farming, manual work" },
+  { label: "Work From Home", description: "Remote work -- variable movement depending on setup" },
+  { label: "Student", description: "Mix of sitting in class and moving around campus" },
+  { label: "Retired/Not Working", description: "Daily routine varies, not occupation-bound" },
+];
+
+const exerciseHistoryOptions = [
+  { label: "Never really exercised", description: "No significant exercise habit in the past" },
+  { label: "Used to be active", description: "Had phases of regular exercise but fell off" },
+  { label: "On-and-off gym goer", description: "Joined gyms multiple times, inconsistent attendance" },
+  { label: "Sports background", description: "Played sports in school/college, less active now" },
+  { label: "Yoga / walking regular", description: "Consistent with lighter activities" },
+  { label: "Currently active", description: "Exercise regularly now, looking to optimize" },
+];
+
+const exerciseComforts = [
+  { label: "No exercise currently", description: "Haven't exercised in months or longer" },
+  { label: "Just starting out", description: "Trying to build a habit, occasional walks" },
+  { label: "Light & occasional", description: "Walk/yoga 1-2x/week, 15-20 min sessions" },
+  { label: "Regular routine", description: "Exercise 3-4x/week, 30-45 min each" },
+  { label: "Very committed", description: "5-6x/week, mix of cardio & strength, 45-60 min" },
+];
+
+const activityOptions = [
+  "Walking", "Yoga", "Gym / Weight Training", "Running", "Swimming", "Cycling",
+  "Dance", "Cricket", "Badminton", "Football", "Tennis", "Table Tennis",
+  "Stretching", "Martial Arts", "Pilates", "Hiking / Trekking",
+  "Home Workouts", "Zumba", "CrossFit", "None yet",
+];
+
+const dietaryOptions = [
+  "Vegetarian", "Vegan", "Eggetarian", "Non-Vegetarian", "Flexitarian",
+  "Jain", "No Onion/Garlic", "Sattvic", "Gluten Free", "Lactose Free",
+  "Low FODMAP", "Keto / Low Carb", "Halal", "Observes Fasting Days", "Nut Allergy",
+];
+
+const mealsPerDayOptions = [
+  { label: "1-2 meals" }, { label: "3 meals" },
+  { label: "3 meals + snacks" }, { label: "Grazing / irregular" },
+];
+
+const cookingOptions = [
+  { label: "Mostly home-cooked" }, { label: "Mix of home & outside" },
+  { label: "Mostly eating out / ordering in" }, { label: "Depends on the day" },
+];
+
+const eatingChallengeOptions = [
+  "Late night eating", "Skipping breakfast", "Emotional eating",
+  "Too much sugar", "Too much fried food", "Large portions",
+  "Not enough vegetables", "Not enough protein", "Irregular timings",
+  "Too much caffeine", "Frequent snacking", "Weekend binge eating",
+];
+
+const sleepHoursOptions = [
+  { label: "< 5 hours" }, { label: "5-6 hours" },
+  { label: "6-7 hours" }, { label: "7-8 hours" },
+  { label: "8+ hours" },
+];
+
+const sleepQualityOptions = [
+  { label: "Poor", description: "Wake up tired, restless nights" },
+  { label: "Fair", description: "Inconsistent, some good nights" },
+  { label: "Good", description: "Usually sleep well" },
+  { label: "Excellent", description: "Deep, restorative sleep" },
+];
+
+const sleepIssueOptions = [
+  "Trouble falling asleep", "Wake up frequently", "Wake up too early",
+  "Snoring / sleep apnea", "Screen time before bed", "Irregular schedule",
+  "Overthinking at night", "None",
+];
+
+const stressLevelOptions = [
+  { label: "Low", description: "Generally calm, manageable stress" },
+  { label: "Moderate", description: "Regular stress but coping okay" },
+  { label: "High", description: "Frequent stress affecting daily life" },
+  { label: "Very High", description: "Constant overwhelm, burnout territory" },
+];
+
+const stressSourceOptions = [
+  "Work / career", "Financial", "Relationships", "Health concerns",
+  "Family responsibilities", "Social pressure", "Loneliness / isolation",
+  "Academic", "None significant",
+];
+
+const constraintOptions = [
+  "Long work hours (10+/day)", "Frequent travel",
+  "Night shift / irregular hours", "Limited kitchen access",
+  "Budget constraints", "Family meal planning (cook for others)",
+  "Physical injury limiting movement", "Caregiving responsibilities",
+  "No gym access", "Weather / outdoor limitations",
+  "Social events / dining out frequently", "Upcoming surgery or medical procedure",
+];
+
 // ─── Types ───────────────────────────────────────────────────
+interface HealthConditionEntry {
+  condition: string;
+  duration: string;
+  notes: string;
+}
+
 interface MilestoneData {
   title: string;
   target: string;
@@ -119,7 +265,7 @@ interface MilestoneData {
 }
 
 interface OnboardingData {
-  // Screen 1
+  // Screen 1: Basics
   name: string;
   age: string;
   gender: string;
@@ -129,57 +275,82 @@ interface OnboardingData {
   weightUnit: "kg" | "lbs";
   heightFt: number;
   heightIn: number;
-  // Screen 2
-  healthHistory: string;
-  familyHistory: string;
-  // Screen 3
-  exerciseHistory: string;
-  dietHistory: string;
-  pastAttemptsWorked: string;
-  // Screen 4
-  chronicConditions: string[];
+  // Screen 2: Health History (structured)
+  healthConditions: HealthConditionEntry[];
   acuteConditions: string[];
   customAcute: string;
-  painAreas: string[];
-  autoSuggestedPain: string[];
   medications: string[];
   medSearch: string;
   customMed: string;
-  // Screen 5
-  activityLevel: string;
+  familyConditions: string[];
+  familyHistoryOther: string;
+  // Screen 3: Pain Areas
+  painAreas: string[];
+  autoSuggestedPain: string[];
+  customPainArea: string;
+  // Screen 4: Exercise & Activity
+  occupationActivity: string;
+  exerciseHistoryOption: string;
   exerciseComfort: string;
   activities: string[];
+  // Screen 5: Diet & Eating
   dietaryPrefs: string[];
   customDietPref: string;
-  currentEating: string;
-  sleepStress: string;
-  constraints: string;
-  // Screen 6
+  mealsPerDay: string;
+  cookingStyle: string;
+  eatingChallenges: string[];
+  eatingNotes: string;
+  dietHistory: string;
+  // Screen 6: Sleep, Stress & Constraints
+  sleepHours: string;
+  sleepQuality: string;
+  sleepIssues: string[];
+  stressLevel: string;
+  stressSources: string[];
+  constraintChoices: string[];
+  constraintOther: string;
+  // Screen 7: What Worked
+  pastAttemptsWorked: string;
+  // Screen 8: Goals
   goals: string[];
   customGoal: string;
   targetWeightKg: number;
   targetWeightUnit: "kg" | "lbs";
   weightTimeline: string;
   bmiUnderstand: boolean;
-  // Screen 7
+  // Screen 9: Self-Assessment
   nutritionKnowledge: number;
   exerciseKnowledge: number;
   selfDiscipline: number;
   consistencyHistory: number;
   whyNow: string;
-  // Screen 8
+  // Screen 10: Milestones
   milestones: MilestoneData[];
+  // Legacy fields (for backward compat with old saved progress)
+  healthHistory?: string;
+  familyHistory?: string;
+  chronicConditions?: string[];
+  activityLevel?: string;
+  exerciseHistory?: string;
+  currentEating?: string;
+  sleepStress?: string;
+  constraints?: string;
 }
 
 const defaultData: OnboardingData = {
   name: "", age: "", gender: "", heightCm: 170, weightKg: 70,
   heightUnit: "cm", weightUnit: "kg", heightFt: 5, heightIn: 7,
-  healthHistory: "", familyHistory: "",
-  exerciseHistory: "", dietHistory: "", pastAttemptsWorked: "",
-  chronicConditions: [], acuteConditions: [], customAcute: "",
-  painAreas: [], autoSuggestedPain: [], medications: [], medSearch: "", customMed: "",
-  activityLevel: "", exerciseComfort: "", activities: [], dietaryPrefs: [],
-  customDietPref: "", currentEating: "", sleepStress: "", constraints: "",
+  healthConditions: [], acuteConditions: [], customAcute: "",
+  medications: [], medSearch: "", customMed: "",
+  familyConditions: [], familyHistoryOther: "",
+  painAreas: [], autoSuggestedPain: [], customPainArea: "",
+  occupationActivity: "", exerciseHistoryOption: "", exerciseComfort: "", activities: [],
+  dietaryPrefs: [], customDietPref: "", mealsPerDay: "", cookingStyle: "",
+  eatingChallenges: [], eatingNotes: "", dietHistory: "",
+  sleepHours: "", sleepQuality: "", sleepIssues: [],
+  stressLevel: "", stressSources: [],
+  constraintChoices: [], constraintOther: "",
+  pastAttemptsWorked: "",
   goals: [], customGoal: "", targetWeightKg: 65, targetWeightUnit: "kg", weightTimeline: "", bmiUnderstand: false,
   nutritionKnowledge: 5, exerciseKnowledge: 5, selfDiscipline: 5, consistencyHistory: 5, whyNow: "",
   milestones: [],
@@ -200,7 +371,7 @@ export default function Onboarding() {
     authFetch("GET", "/api/onboarding/progress")
       .then(res => res.json())
       .then(progress => {
-        if (progress.step) setStep(Math.min(progress.step, 9));
+        if (progress.step) setStep(Math.min(progress.step, 11));
         const d = progress.data;
         if (d?.profile) {
           const p = d.profile;
@@ -211,16 +382,10 @@ export default function Onboarding() {
             gender: p.gender || "",
             heightCm: p.heightCm || 170,
             weightKg: p.weightKg || 70,
-            healthHistory: p.healthHistory || "",
-            familyHistory: p.familyHistory || "",
-            exerciseHistory: p.exerciseHistory || "",
             dietHistory: p.dietHistory || "",
             pastAttemptsWorked: p.pastAttemptsWorked || "",
-            activityLevel: p.activityLevel || "",
+            occupationActivity: p.activityLevel || p.occupationActivity || "",
             exerciseComfort: p.exerciseComfort || "",
-            currentEating: p.currentEating || "",
-            sleepStress: p.sleepStress || "",
-            constraints: p.constraints || "",
             customGoal: p.customGoal || "",
             targetWeightKg: p.targetWeightKg || 65,
             weightTimeline: p.weightTimeline || "",
@@ -232,10 +397,17 @@ export default function Onboarding() {
           }));
         }
         if (d?.conditions) {
+          // Convert old format to new healthConditions
+          const chronic = d.conditions.filter((c: any) => c.isChronic);
+          const acute = d.conditions.filter((c: any) => !c.isChronic);
           setData(prev => ({
             ...prev,
-            chronicConditions: d.conditions.filter((c: any) => c.isChronic).map((c: any) => c.conditionName),
-            acuteConditions: d.conditions.filter((c: any) => !c.isChronic).map((c: any) => c.conditionName),
+            healthConditions: chronic.map((c: any) => ({
+              condition: c.conditionName,
+              duration: c.duration || "",
+              notes: c.notes || "",
+            })),
+            acuteConditions: acute.map((c: any) => c.conditionName),
           }));
         }
         if (d?.painAreas) {
@@ -304,29 +476,56 @@ export default function Onboarding() {
           body = { name: data.name, age: parseInt(data.age), gender: data.gender, heightCm: data.heightCm, weightKg: data.weightKg };
           break;
         case 2:
-          body = { healthHistory: data.healthHistory, familyHistory: data.familyHistory };
+          body = {
+            healthConditions: data.healthConditions,
+            conditions: [
+              ...data.healthConditions.map(c => ({ conditionName: c.condition, isChronic: true })),
+              ...data.acuteConditions.map(c => ({ conditionName: c, isChronic: false })),
+            ],
+            medications: data.medications,
+            familyConditions: data.familyConditions,
+            familyHistoryOther: data.familyHistoryOther,
+          };
           break;
         case 3:
-          body = { exerciseHistory: data.exerciseHistory, dietHistory: data.dietHistory, pastAttemptsWorked: data.pastAttemptsWorked };
+          body = {
+            painAreas: data.painAreas.map(a => ({ areaName: a, autoSuggested: data.autoSuggestedPain.includes(a) })),
+            customPainArea: data.customPainArea,
+          };
           break;
         case 4:
           body = {
-            conditions: [
-              ...data.chronicConditions.map(c => ({ conditionName: c, isChronic: true })),
-              ...data.acuteConditions.map(c => ({ conditionName: c, isChronic: false })),
-            ],
-            painAreas: data.painAreas.map(a => ({ areaName: a, autoSuggested: data.autoSuggestedPain.includes(a) })),
-            medications: data.medications,
+            occupationActivity: data.occupationActivity,
+            exerciseHistoryOption: data.exerciseHistoryOption,
+            exerciseComfort: data.exerciseComfort,
+            activities: data.activities,
           };
           break;
         case 5:
           body = {
-            activityLevel: data.activityLevel, exerciseComfort: data.exerciseComfort,
-            currentEating: data.currentEating, sleepStress: data.sleepStress, constraints: data.constraints,
-            activities: data.activities, dietaryPrefs: data.dietaryPrefs,
+            dietaryPrefs: data.dietaryPrefs,
+            mealsPerDay: data.mealsPerDay,
+            cookingStyle: data.cookingStyle,
+            eatingChallenges: data.eatingChallenges,
+            eatingNotes: data.eatingNotes,
+            dietHistory: data.dietHistory,
           };
           break;
         case 6:
+          body = {
+            sleepHours: data.sleepHours,
+            sleepQuality: data.sleepQuality,
+            sleepIssues: data.sleepIssues,
+            stressLevel: data.stressLevel,
+            stressSources: data.stressSources,
+            constraintChoices: data.constraintChoices,
+            constraintOther: data.constraintOther,
+          };
+          break;
+        case 7:
+          body = { pastAttemptsWorked: data.pastAttemptsWorked };
+          break;
+        case 8:
           body = {
             goals: data.goals.map(g => ({ goalType: g })),
             customGoal: data.customGoal,
@@ -334,16 +533,16 @@ export default function Onboarding() {
             weightTimeline: data.goals.includes("Lose Weight") ? data.weightTimeline : null,
           };
           break;
-        case 7:
+        case 9:
           body = {
             nutritionKnowledge: data.nutritionKnowledge, exerciseKnowledge: data.exerciseKnowledge,
             selfDiscipline: data.selfDiscipline, consistencyHistory: data.consistencyHistory, whyNow: data.whyNow,
           };
           break;
-        case 8:
+        case 10:
           body = { milestones: data.milestones };
           break;
-        case 9:
+        case 11:
           await authFetch("POST", "/api/onboarding/complete");
           await refreshUser();
           return;
@@ -351,7 +550,7 @@ export default function Onboarding() {
 
       await authFetch("POST", `/api/onboarding/step/${step}`, body);
 
-      if (step < 9) {
+      if (step < 11) {
         setStep(step + 1);
       }
     } catch (err) {
@@ -365,7 +564,7 @@ export default function Onboarding() {
     switch (step) {
       case 1:
         return data.name.trim() && data.age && parseInt(data.age) >= 13 && data.gender;
-      case 6:
+      case 8:
         if (bmi >= 35 && !data.bmiUnderstand) return false;
         return data.goals.length > 0;
       default:
@@ -408,7 +607,7 @@ export default function Onboarding() {
         <div className="h-[3px] bg-border rounded-full mb-8" data-testid="step-progress">
           <div
             className="h-full bg-primary rounded-full transition-all duration-300"
-            style={{ width: `${(step / 9) * 100}%` }}
+            style={{ width: `${(step / 11) * 100}%` }}
           />
         </div>
 
@@ -418,10 +617,12 @@ export default function Onboarding() {
         {step === 3 && <Screen3 data={data} update={update} />}
         {step === 4 && <Screen4 data={data} update={update} />}
         {step === 5 && <Screen5 data={data} update={update} />}
-        {step === 6 && <Screen6 data={data} update={update} bmi={bmi} />}
+        {step === 6 && <Screen6 data={data} update={update} />}
         {step === 7 && <Screen7 data={data} update={update} />}
-        {step === 8 && <Screen8 data={data} update={update} />}
-        {step === 9 && <Screen9 data={data} bmi={bmi} bmiCategory={bmiCategory} />}
+        {step === 8 && <Screen8 data={data} update={update} bmi={bmi} />}
+        {step === 9 && <Screen9 data={data} update={update} />}
+        {step === 10 && <Screen10 data={data} update={update} />}
+        {step === 11 && <Screen11 data={data} bmi={bmi} bmiCategory={bmiCategory} />}
       </div>
 
       {/* Bottom bar */}
@@ -447,7 +648,7 @@ export default function Onboarding() {
           >
             {saving ? (
               <Loader2 className="w-4 h-4 animate-spin" />
-            ) : step === 9 ? (
+            ) : step === 11 ? (
               <>
                 Begin My Journey
                 <Sparkles className="w-4 h-4" />
@@ -471,8 +672,9 @@ function Screen1({ data, update, bmi, bmiCategory, bmiColor }: {
   update: <K extends keyof OnboardingData>(k: K, v: OnboardingData[K]) => void;
   bmi: number; bmiCategory: string; bmiColor: string;
 }) {
-  const toggleHeightUnit = () => {
-    if (data.heightUnit === "cm") {
+  const setHeightUnit = (unit: "cm" | "ftin") => {
+    if (unit === data.heightUnit) return;
+    if (unit === "ftin") {
       const totalInches = data.heightCm / 2.54;
       update("heightFt", Math.floor(totalInches / 12));
       update("heightIn", Math.round(totalInches % 12));
@@ -484,12 +686,9 @@ function Screen1({ data, update, bmi, bmiCategory, bmiColor }: {
     }
   };
 
-  const toggleWeightUnit = () => {
-    if (data.weightUnit === "kg") {
-      update("weightUnit", "lbs");
-    } else {
-      update("weightUnit", "kg");
-    }
+  const setWeightUnit = (unit: "kg" | "lbs") => {
+    if (unit === data.weightUnit) return;
+    update("weightUnit", unit);
   };
 
   const displayWeight = data.weightUnit === "lbs" ? Math.round(data.weightKg * 2.20462) : data.weightKg;
@@ -545,16 +744,24 @@ function Screen1({ data, update, bmi, bmiCategory, bmiColor }: {
         </div>
 
         <div>
-          <div className="flex items-center justify-between mb-2">
-            <label className="vitallity-label mb-0">Height</label>
+          <label className="vitallity-label">Height</label>
+          <div className="flex bg-card rounded-[10px] border border-border p-0.5 w-fit mb-3">
             <button
               type="button"
-              onClick={toggleHeightUnit}
-              className="text-xs font-semibold text-primary bg-primary/8 rounded-full px-3 py-1"
-              data-testid="toggle-height-unit"
-            >
-              {data.heightUnit === "cm" ? "Switch to ft/in" : "Switch to cm"}
-            </button>
+              className={`px-4 py-1.5 rounded-[8px] text-xs font-semibold transition-all ${
+                data.heightUnit === "cm" ? "bg-primary text-white shadow-sm" : "text-text-light"
+              }`}
+              onClick={() => setHeightUnit("cm")}
+              data-testid="toggle-height-cm"
+            >cm</button>
+            <button
+              type="button"
+              className={`px-4 py-1.5 rounded-[8px] text-xs font-semibold transition-all ${
+                data.heightUnit === "ftin" ? "bg-primary text-white shadow-sm" : "text-text-light"
+              }`}
+              onClick={() => setHeightUnit("ftin")}
+              data-testid="toggle-height-ftin"
+            >ft / in</button>
           </div>
           {data.heightUnit === "cm" ? (
             <div className="flex items-center gap-2">
@@ -593,16 +800,24 @@ function Screen1({ data, update, bmi, bmiCategory, bmiColor }: {
         </div>
 
         <div>
-          <div className="flex items-center justify-between mb-2">
-            <label className="vitallity-label mb-0">Current Weight</label>
+          <label className="vitallity-label">Current Weight</label>
+          <div className="flex bg-card rounded-[10px] border border-border p-0.5 w-fit mb-3">
             <button
               type="button"
-              onClick={toggleWeightUnit}
-              className="text-xs font-semibold text-primary bg-primary/8 rounded-full px-3 py-1"
-              data-testid="toggle-weight-unit"
-            >
-              {data.weightUnit === "kg" ? "Switch to lbs" : "Switch to kg"}
-            </button>
+              className={`px-4 py-1.5 rounded-[8px] text-xs font-semibold transition-all ${
+                data.weightUnit === "kg" ? "bg-primary text-white shadow-sm" : "text-text-light"
+              }`}
+              onClick={() => setWeightUnit("kg")}
+              data-testid="toggle-weight-kg"
+            >kg</button>
+            <button
+              type="button"
+              className={`px-4 py-1.5 rounded-[8px] text-xs font-semibold transition-all ${
+                data.weightUnit === "lbs" ? "bg-primary text-white shadow-sm" : "text-text-light"
+              }`}
+              onClick={() => setWeightUnit("lbs")}
+              data-testid="toggle-weight-lbs"
+            >lbs</button>
           </div>
           <div className="flex items-center gap-2">
             <input
@@ -634,141 +849,53 @@ function Screen1({ data, update, bmi, bmiCategory, bmiColor }: {
   );
 }
 
-// ─── Screen 2: Health History ────────────────────────────────
+// ─── Screen 2: Health History (MERGED) ───────────────────────
 function Screen2({ data, update }: { data: OnboardingData; update: <K extends keyof OnboardingData>(k: K, v: OnboardingData[K]) => void }) {
-  return (
-    <div data-testid="screen-2">
-      <h2 className="font-display text-2xl font-bold mb-1">Health history</h2>
-      <p className="text-text-light text-sm mb-8">Understanding your background helps us plan better</p>
+  const [medResults, setMedResults] = useState<ReturnType<typeof searchMedications>>([]);
 
-      <div className="space-y-6">
-        <div>
-          <label className="vitallity-label">Health Background</label>
-          <textarea
-            value={data.healthHistory}
-            onChange={e => update("healthHistory", e.target.value)}
-            rows={6}
-            placeholder="Any history of weight fluctuations, surgeries, injuries, chronic conditions diagnosed over the years? e.g. 'Was diagnosed with thyroid at 28, had ACL surgery in 2019, weight has been 80-95kg range for last 5 years...'"
-            className="vitallity-input resize-none"
-            data-testid="input-health-history"
-          />
-        </div>
+  const selectedConditionNames = data.healthConditions.map(c => c.condition);
 
-        <div>
-          <label className="vitallity-label">Family Health History <span className="normal-case text-text-faint">(optional)</span></label>
-          <textarea
-            value={data.familyHistory}
-            onChange={e => update("familyHistory", e.target.value)}
-            rows={4}
-            placeholder="Any conditions that run in the family? Diabetes, heart disease, hypertension -- helps us be proactive."
-            className="vitallity-input resize-none"
-            data-testid="input-family-history"
-          />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ─── Screen 3: Past Attempts ─────────────────────────────────
-function Screen3({ data, update }: { data: OnboardingData; update: <K extends keyof OnboardingData>(k: K, v: OnboardingData[K]) => void }) {
-  return (
-    <div data-testid="screen-3">
-      <h2 className="font-display text-2xl font-bold mb-1">Past attempts</h2>
-      <p className="text-text-light text-sm mb-8">Your history helps us avoid what didn't work</p>
-
-      <div className="space-y-6">
-        <div>
-          <label className="vitallity-label">Exercise History</label>
-          <textarea
-            value={data.exerciseHistory}
-            onChange={e => update("exerciseHistory", e.target.value)}
-            rows={4}
-            placeholder="What's your relationship with exercise been? Gym phases, sports, yoga, walking routines -- even inconsistent attempts are useful to know."
-            className="vitallity-input resize-none"
-            data-testid="input-exercise-history"
-          />
-        </div>
-
-        <div>
-          <label className="vitallity-label">Diet History</label>
-          <textarea
-            value={data.dietHistory}
-            onChange={e => update("dietHistory", e.target.value)}
-            rows={4}
-            placeholder="Any diets you've tried? Keto, intermittent fasting, calorie counting, Ayurvedic? What was your experience?"
-            className="vitallity-input resize-none"
-            data-testid="input-diet-history"
-          />
-        </div>
-
-        <div>
-          <label className="vitallity-label">What Worked vs. What Didn't</label>
-          <textarea
-            value={data.pastAttemptsWorked}
-            onChange={e => update("pastAttemptsWorked", e.target.value)}
-            rows={5}
-            placeholder="Be honest -- it's genuinely helpful. 'Keto worked for 2 months but unsustainable. Walking was great until monsoons. I'm good with discipline for 3 weeks then fall off...'"
-            className="vitallity-input resize-none"
-            data-testid="input-past-attempts"
-          />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ─── Screen 4: Conditions, Pain & Medications ────────────────
-function Screen4({ data, update }: { data: OnboardingData; update: <K extends keyof OnboardingData>(k: K, v: OnboardingData[K]) => void }) {
-  const chronicOptions = [
-    "Type 2 Diabetes", "Type 1 Diabetes", "Hypertension", "Heart Condition", "Thyroid",
-    "PCOD/PCOS", "Fibromyalgia", "Arthritis", "Chronic Back Pain", "Knee Issues",
-    "Asthma", "IBS/Digestive Issues", "Chronic Migraine", "Depression/Anxiety",
-    "Compressed Nerve", "Sciatica", "Cervical Spondylosis", "Lumbar Spondylosis", "Sleep Apnea",
-  ];
-
-  const acuteOptions = [
-    "Lumbar Spondylosis", "Cervical Spondylosis", "Sciatica", "Herniated Disc",
-    "Plantar Fasciitis", "Frozen Shoulder", "Carpal Tunnel", "Tennis Elbow",
-    "Rotator Cuff Injury", "Shin Splints", "ACL/MCL Injury", "Active Migraine",
-    "Cold/Flu", "Viral Fever", "Sprained Ankle", "Fracture (healing)",
-    "Post-Surgery Recovery", "Pregnancy", "Postpartum",
-  ];
-
-  const painOptions = [
-    "Head", "Neck", "Shoulders", "Upper Back", "Lower Back", "Chest", "Abdomen",
-    "Hips", "Knees", "Ankles", "Wrists", "Fingers", "Full Body",
-    "Left Arm", "Right Arm", "Left Leg", "Right Leg", "None",
-  ];
-
-  const handleChronicChange = (selected: string[]) => {
+  const handleConditionChange = (selected: string[]) => {
     // "None currently" logic
-    if (selected.includes("None currently") && !data.chronicConditions.includes("None currently")) {
-      update("chronicConditions", ["None currently"]);
+    if (selected.includes("None currently") && !selectedConditionNames.includes("None currently")) {
+      update("healthConditions", [{ condition: "None currently", duration: "", notes: "" }]);
       // Clear auto-suggested pain
       update("painAreas", data.painAreas.filter(p => !data.autoSuggestedPain.includes(p)));
       update("autoSuggestedPain", []);
       return;
     }
     const filtered = selected.filter(s => s !== "None currently");
-    update("chronicConditions", filtered);
+
+    // Build new healthConditions, preserving existing entries
+    const newConditions: HealthConditionEntry[] = filtered.map(name => {
+      const existing = data.healthConditions.find(c => c.condition === name);
+      return existing || { condition: name, duration: "", notes: "" };
+    });
+    update("healthConditions", newConditions);
 
     // Auto-suggest pain areas
     const suggested = new Set<string>();
-    for (const condition of filtered) {
-      const areas = CONDITION_PAIN_MAP[condition];
+    for (const name of filtered) {
+      const areas = CONDITION_PAIN_MAP[name];
       if (areas) areas.forEach(a => suggested.add(a));
     }
     const suggestedArr = Array.from(suggested);
     update("autoSuggestedPain", suggestedArr);
 
-    // Add auto-suggested to pain areas (don't remove manually selected ones)
     const currentManual = data.painAreas.filter(p => !data.autoSuggestedPain.includes(p));
     const newPainAreas = Array.from(new Set([...currentManual, ...suggestedArr]));
     update("painAreas", newPainAreas);
   };
 
-  const [medResults, setMedResults] = useState<ReturnType<typeof searchMedications>>([]);
+  const updateConditionField = (condition: string, field: "duration" | "notes", value: string) => {
+    update("healthConditions", data.healthConditions.map(c =>
+      c.condition === condition ? { ...c, [field]: value } : c
+    ));
+  };
+
+  const removeCondition = (condition: string) => {
+    handleConditionChange(selectedConditionNames.filter(c => c !== condition));
+  };
 
   const handleMedSearch = (q: string) => {
     update("medSearch", q);
@@ -801,21 +928,56 @@ function Screen4({ data, update }: { data: OnboardingData; update: <K extends ke
     }
   };
 
+  const handleFamilyChange = (selected: string[]) => {
+    if (selected.includes("None known") && !data.familyConditions.includes("None known")) {
+      update("familyConditions", ["None known"]);
+      return;
+    }
+    update("familyConditions", selected.filter(s => s !== "None known"));
+  };
+
   return (
-    <div data-testid="screen-4">
-      <h2 className="font-display text-2xl font-bold mb-1">Health conditions</h2>
-      <p className="text-text-light text-sm mb-8">Helps us tailor exercise, food, and coaching</p>
+    <div data-testid="screen-2">
+      <h2 className="font-display text-2xl font-bold mb-1">Health history</h2>
+      <p className="text-text-light text-sm mb-8">Understanding your background helps us plan better</p>
 
       <div className="space-y-8">
-        {/* Section A: Chronic Conditions */}
+        {/* Section A: Health Conditions */}
         <div>
-          <label className="vitallity-label">Chronic Conditions</label>
+          <label className="vitallity-label">Health Conditions</label>
           <ChipGroup
-            options={[...chronicOptions.map(c => ({ label: c })), { label: "None currently" }]}
-            selected={data.chronicConditions}
-            onChange={handleChronicChange}
+            options={healthConditionOptions.map(c => ({ label: c }))}
+            selected={selectedConditionNames}
+            onChange={handleConditionChange}
             multiple
           />
+
+          {/* Sub-cards for selected conditions */}
+          {data.healthConditions.filter(c => c.condition !== "None currently").map(entry => (
+            <div key={entry.condition} className="vitallity-card mt-3">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-sm font-medium">{entry.condition}</span>
+                <button type="button" onClick={() => removeCondition(entry.condition)} aria-label={`Remove ${entry.condition}`}>
+                  <X className="w-4 h-4 text-text-light" />
+                </button>
+              </div>
+              <label className="vitallity-label">How long ago?</label>
+              <ChipGroup
+                options={durationOptions}
+                selected={entry.duration ? [entry.duration] : []}
+                onChange={vals => updateConditionField(entry.condition, "duration", vals[0] || "")}
+              />
+              <label className="vitallity-label mt-3">Notes (optional)</label>
+              <input
+                type="text"
+                value={entry.notes}
+                onChange={e => updateConditionField(entry.condition, "notes", e.target.value)}
+                placeholder="Any details..."
+                className="vitallity-input"
+                data-testid={`condition-notes-${entry.condition.toLowerCase().replace(/\s+/g, "-")}`}
+              />
+            </div>
+          ))}
         </div>
 
         {/* Section B: Acute Issues */}
@@ -843,30 +1005,7 @@ function Screen4({ data, update }: { data: OnboardingData; update: <K extends ke
           </div>
         </div>
 
-        {/* Section C: Pain Areas */}
-        <div>
-          <label className="vitallity-label">Pain Areas</label>
-          {data.autoSuggestedPain.length > 0 && (
-            <div className="bg-primary-faded rounded-[14px] p-3 mb-3 flex items-start gap-2" data-testid="pain-auto-suggest-note">
-              <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
-              <span className="text-xs text-primary">Auto-suggested based on your conditions</span>
-            </div>
-          )}
-          <ChipGroup
-            options={painOptions.map(p => ({ label: p }))}
-            selected={data.painAreas}
-            onChange={vals => {
-              if (vals.includes("None") && !data.painAreas.includes("None")) {
-                update("painAreas", ["None"]);
-              } else {
-                update("painAreas", vals.filter(v => v !== "None"));
-              }
-            }}
-            multiple
-          />
-        </div>
-
-        {/* Section D: Medications */}
+        {/* Section C: Medications */}
         <div>
           <label className="vitallity-label">Current Medications</label>
           <div className="relative">
@@ -899,13 +1038,12 @@ function Screen4({ data, update }: { data: OnboardingData; update: <K extends ke
             )}
           </div>
 
-          {/* Selected meds */}
           {data.medications.length > 0 && (
             <div className="flex flex-wrap gap-2 mt-3" data-testid="selected-medications">
               {data.medications.map(m => (
                 <span key={m} className="inline-flex items-center gap-1.5 bg-primary/8 text-primary rounded-full px-3 py-1.5 text-sm">
                   {m}
-                  <button type="button" onClick={() => removeMed(m)}>
+                  <button type="button" onClick={() => removeMed(m)} aria-label={`Remove ${m}`}>
                     <X className="w-3.5 h-3.5" />
                   </button>
                 </span>
@@ -913,7 +1051,6 @@ function Screen4({ data, update }: { data: OnboardingData; update: <K extends ke
             </div>
           )}
 
-          {/* Custom med */}
           <div className="mt-3 flex gap-2">
             <input
               type="text"
@@ -929,59 +1066,187 @@ function Screen4({ data, update }: { data: OnboardingData; update: <K extends ke
             </button>
           </div>
         </div>
+
+        {/* Section D: Family Health History */}
+        <div>
+          <label className="vitallity-label">Family Health History <span className="normal-case text-text-faint">(optional)</span></label>
+          <ChipGroup
+            options={familyHistoryOptions.map(c => ({ label: c }))}
+            selected={data.familyConditions}
+            onChange={handleFamilyChange}
+            multiple
+          />
+          <div className="mt-3">
+            <input
+              type="text"
+              value={data.familyHistoryOther}
+              onChange={e => update("familyHistoryOther", e.target.value)}
+              placeholder="Other family conditions..."
+              className="vitallity-input"
+              data-testid="input-family-other"
+            />
+          </div>
+        </div>
       </div>
     </div>
   );
 }
 
-// ─── Screen 5: Lifestyle ─────────────────────────────────────
-function Screen5({ data, update }: { data: OnboardingData; update: <K extends keyof OnboardingData>(k: K, v: OnboardingData[K]) => void }) {
-  const activityLevels = [
-    { label: "Sedentary", description: "Desk job, minimal movement, <2000 steps/day" },
-    { label: "Lightly Active", description: "Some walking, light chores, 2000-5000 steps/day" },
-    { label: "Moderately Active", description: "Regular walks, active job, or 30min exercise 3-4x/week" },
-    { label: "Very Active", description: "Intense exercise 5-6x/week, physical job, 10K+ steps" },
-    { label: "Athlete", description: "Training daily, competitive sports, extreme activity" },
-  ];
+// ─── Screen 3: Pain Areas (with SVG torso) ───────────────────
+function Screen3({ data, update }: { data: OnboardingData; update: <K extends keyof OnboardingData>(k: K, v: OnboardingData[K]) => void }) {
+  const togglePain = (area: string) => {
+    if (area === "None") {
+      update("painAreas", data.painAreas.includes("None") ? [] : ["None"]);
+      return;
+    }
+    const without = data.painAreas.filter(p => p !== "None");
+    if (without.includes(area)) {
+      update("painAreas", without.filter(p => p !== area));
+    } else {
+      update("painAreas", [...without, area]);
+    }
+  };
 
-  const exerciseComforts = [
-    { label: "No exercise currently", description: "Haven't exercised in months or longer" },
-    { label: "Just starting out", description: "Trying to build a habit, occasional walks" },
-    { label: "Light & occasional", description: "Walk/yoga 1-2x/week, 15-20 min sessions" },
-    { label: "Regular routine", description: "Exercise 3-4x/week, 30-45 min each" },
-    { label: "Very committed", description: "5-6x/week, mix of cardio & strength, 45-60 min" },
-  ];
+  const isSelected = (area: string) => data.painAreas.includes(area);
+  const isAutoSuggested = (area: string) => data.autoSuggestedPain.includes(area);
 
-  const activityOptions = [
-    "Walking", "Yoga", "Gym", "Running", "Swimming", "Cycling",
-    "Dance", "Sports", "Stretching", "Martial Arts", "None yet",
-  ];
+  const regionFill = (area: string) => {
+    if (isSelected(area)) return "fill-primary/20 stroke-primary";
+    if (isAutoSuggested(area)) return "fill-primary/10 stroke-primary/50";
+    return "fill-transparent stroke-text-light/30";
+  };
 
-  const dietaryOptions = [
-    "Vegetarian", "Vegan", "Eggetarian", "Non-Vegetarian", "Flexitarian",
-    "Jain", "No Onion/Garlic", "Sattvic", "Gluten Free", "Lactose Free",
-    "Low FODMAP", "Keto / Low Carb", "Halal", "Observes Fasting Days", "Nut Allergy",
-  ];
-
-  const addCustomDietPref = () => {
-    if (data.customDietPref.trim() && !data.dietaryPrefs.includes(data.customDietPref.trim())) {
-      update("dietaryPrefs", [...data.dietaryPrefs, data.customDietPref.trim()]);
-      update("customDietPref", "");
+  const addCustomPain = () => {
+    if (data.customPainArea.trim() && !data.painAreas.includes(data.customPainArea.trim())) {
+      update("painAreas", [...data.painAreas.filter(p => p !== "None"), data.customPainArea.trim()]);
+      update("customPainArea", "");
     }
   };
 
   return (
-    <div data-testid="screen-5">
-      <h2 className="font-display text-2xl font-bold mb-1">Current lifestyle</h2>
-      <p className="text-text-light text-sm mb-8">Understanding where you are right now</p>
+    <div data-testid="screen-3">
+      <h2 className="font-display text-2xl font-bold mb-1">Pain areas</h2>
+      <p className="text-text-light text-sm mb-6">Tap areas where you experience pain or discomfort</p>
+
+      {data.autoSuggestedPain.length > 0 && (
+        <div className="bg-primary-faded rounded-[14px] p-3 mb-4 flex items-start gap-2" data-testid="pain-auto-suggest-note">
+          <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+          <span className="text-xs text-primary">Auto-suggested based on your conditions</span>
+        </div>
+      )}
+
+      {/* SVG Human Torso */}
+      <div className="flex justify-center mb-6">
+        <svg viewBox="0 0 200 340" className="w-[220px] h-[280px]" aria-label="Human body pain map">
+          {/* Head */}
+          <circle cx="100" cy="28" r="18" className={`${regionFill("Head")} stroke-[1.5] cursor-pointer transition-colors`} onClick={() => togglePain("Head")} data-testid="svg-head" />
+          {/* Neck */}
+          <rect x="92" y="47" width="16" height="14" rx="4" className={`${regionFill("Neck")} stroke-[1.5] cursor-pointer transition-colors`} onClick={() => togglePain("Neck")} data-testid="svg-neck" />
+          {/* Left Shoulder */}
+          <ellipse cx="62" cy="72" rx="16" ry="10" className={`${regionFill("Left Shoulder")} stroke-[1.5] cursor-pointer transition-colors`} onClick={() => togglePain("Left Shoulder")} data-testid="svg-left-shoulder" />
+          {/* Right Shoulder */}
+          <ellipse cx="138" cy="72" rx="16" ry="10" className={`${regionFill("Right Shoulder")} stroke-[1.5] cursor-pointer transition-colors`} onClick={() => togglePain("Right Shoulder")} data-testid="svg-right-shoulder" />
+          {/* Chest */}
+          <rect x="76" y="64" width="48" height="36" rx="8" className={`${regionFill("Chest")} stroke-[1.5] cursor-pointer transition-colors`} onClick={() => togglePain("Chest")} data-testid="svg-chest" />
+          {/* Upper arms (cosmetic connectors) */}
+          <rect x="42" y="78" width="14" height="40" rx="5" className="fill-transparent stroke-text-light/20 stroke-[1.5]" />
+          <rect x="144" y="78" width="14" height="40" rx="5" className="fill-transparent stroke-text-light/20 stroke-[1.5]" />
+          {/* Left Wrist */}
+          <rect x="36" y="120" width="14" height="14" rx="4" className={`${regionFill("Left Wrist")} stroke-[1.5] cursor-pointer transition-colors`} onClick={() => togglePain("Left Wrist")} data-testid="svg-left-wrist" />
+          {/* Right Wrist */}
+          <rect x="150" y="120" width="14" height="14" rx="4" className={`${regionFill("Right Wrist")} stroke-[1.5] cursor-pointer transition-colors`} onClick={() => togglePain("Right Wrist")} data-testid="svg-right-wrist" />
+          {/* Abdomen */}
+          <rect x="76" y="102" width="48" height="40" rx="8" className={`${regionFill("Abdomen")} stroke-[1.5] cursor-pointer transition-colors`} onClick={() => togglePain("Abdomen")} data-testid="svg-abdomen" />
+          {/* Left Hip */}
+          <ellipse cx="82" cy="156" rx="16" ry="12" className={`${regionFill("Left Hip")} stroke-[1.5] cursor-pointer transition-colors`} onClick={() => togglePain("Left Hip")} data-testid="svg-left-hip" />
+          {/* Right Hip */}
+          <ellipse cx="118" cy="156" rx="16" ry="12" className={`${regionFill("Right Hip")} stroke-[1.5] cursor-pointer transition-colors`} onClick={() => togglePain("Right Hip")} data-testid="svg-right-hip" />
+          {/* Upper legs (cosmetic) */}
+          <rect x="74" y="170" width="18" height="56" rx="6" className="fill-transparent stroke-text-light/20 stroke-[1.5]" />
+          <rect x="108" y="170" width="18" height="56" rx="6" className="fill-transparent stroke-text-light/20 stroke-[1.5]" />
+          {/* Left Knee */}
+          <ellipse cx="83" cy="236" rx="12" ry="14" className={`${regionFill("Left Knee")} stroke-[1.5] cursor-pointer transition-colors`} onClick={() => togglePain("Left Knee")} data-testid="svg-left-knee" />
+          {/* Right Knee */}
+          <ellipse cx="117" cy="236" rx="12" ry="14" className={`${regionFill("Right Knee")} stroke-[1.5] cursor-pointer transition-colors`} onClick={() => togglePain("Right Knee")} data-testid="svg-right-knee" />
+          {/* Lower legs (cosmetic) */}
+          <rect x="76" y="252" width="14" height="48" rx="5" className="fill-transparent stroke-text-light/20 stroke-[1.5]" />
+          <rect x="110" y="252" width="14" height="48" rx="5" className="fill-transparent stroke-text-light/20 stroke-[1.5]" />
+          {/* Left Ankle */}
+          <ellipse cx="83" cy="308" rx="10" ry="8" className={`${regionFill("Left Ankle")} stroke-[1.5] cursor-pointer transition-colors`} onClick={() => togglePain("Left Ankle")} data-testid="svg-left-ankle" />
+          {/* Right Ankle */}
+          <ellipse cx="117" cy="308" rx="10" ry="8" className={`${regionFill("Right Ankle")} stroke-[1.5] cursor-pointer transition-colors`} onClick={() => togglePain("Right Ankle")} data-testid="svg-right-ankle" />
+
+          {/* Side labels for back areas */}
+          <text x="170" y="90" className="fill-text-light text-[8px] cursor-pointer" onClick={() => togglePain("Upper Back")} data-testid="svg-upper-back">
+            <tspan className={isSelected("Upper Back") ? "fill-primary font-semibold" : ""}>Upper Back</tspan>
+          </text>
+          <line x1="160" y1="86" x2="136" y2="78" className="stroke-text-light/30 stroke-[0.5]" />
+          <text x="170" y="124" className="fill-text-light text-[8px] cursor-pointer" onClick={() => togglePain("Lower Back")} data-testid="svg-lower-back">
+            <tspan className={isSelected("Lower Back") ? "fill-primary font-semibold" : ""}>Lower Back</tspan>
+          </text>
+          <line x1="160" y1="120" x2="136" y2="115" className="stroke-text-light/30 stroke-[0.5]" />
+        </svg>
+      </div>
+
+      {/* Chip-based selection below */}
+      <div>
+        <label className="vitallity-label">Or select from list</label>
+        <ChipGroup
+          options={painOptions.map(p => ({ label: p }))}
+          selected={data.painAreas}
+          onChange={vals => {
+            if (vals.includes("None") && !data.painAreas.includes("None")) {
+              update("painAreas", ["None"]);
+            } else {
+              update("painAreas", vals.filter(v => v !== "None"));
+            }
+          }}
+          multiple
+        />
+      </div>
+
+      {/* Custom pain area */}
+      <div className="mt-4 flex gap-2">
+        <input
+          type="text"
+          value={data.customPainArea}
+          onChange={e => update("customPainArea", e.target.value)}
+          onKeyDown={e => e.key === "Enter" && addCustomPain()}
+          placeholder="Other area..."
+          className="vitallity-input flex-1"
+          data-testid="input-custom-pain"
+        />
+        <button type="button" onClick={addCustomPain} className="vitallity-btn-ghost px-4">
+          <Plus className="w-4 h-4" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ─── Screen 4: Exercise & Activity (MERGED) ──────────────────
+function Screen4({ data, update }: { data: OnboardingData; update: <K extends keyof OnboardingData>(k: K, v: OnboardingData[K]) => void }) {
+  return (
+    <div data-testid="screen-4">
+      <h2 className="font-display text-2xl font-bold mb-1">Exercise & activity</h2>
+      <p className="text-text-light text-sm mb-8">Understanding your movement patterns</p>
 
       <div className="space-y-8">
         <div>
-          <label className="vitallity-label">Activity Level</label>
+          <label className="vitallity-label">Activity Level by Occupation</label>
           <ChipGroup
-            options={activityLevels}
-            selected={data.activityLevel ? [data.activityLevel] : []}
-            onChange={vals => update("activityLevel", vals[0] || "")}
+            options={occupationActivityOptions}
+            selected={data.occupationActivity ? [data.occupationActivity] : []}
+            onChange={vals => update("occupationActivity", vals[0] || "")}
+          />
+        </div>
+
+        <div>
+          <label className="vitallity-label">Exercise History</label>
+          <ChipGroup
+            options={exerciseHistoryOptions}
+            selected={data.exerciseHistoryOption ? [data.exerciseHistoryOption] : []}
+            onChange={vals => update("exerciseHistoryOption", vals[0] || "")}
           />
         </div>
 
@@ -1003,7 +1268,27 @@ function Screen5({ data, update }: { data: OnboardingData; update: <K extends ke
             multiple
           />
         </div>
+      </div>
+    </div>
+  );
+}
 
+// ─── Screen 5: Diet & Eating ─────────────────────────────────
+function Screen5({ data, update }: { data: OnboardingData; update: <K extends keyof OnboardingData>(k: K, v: OnboardingData[K]) => void }) {
+  const addCustomDietPref = () => {
+    if (data.customDietPref.trim() && !data.dietaryPrefs.includes(data.customDietPref.trim())) {
+      update("dietaryPrefs", [...data.dietaryPrefs, data.customDietPref.trim()]);
+      update("customDietPref", "");
+    }
+  };
+
+  return (
+    <div data-testid="screen-5">
+      <h2 className="font-display text-2xl font-bold mb-1">Diet & eating</h2>
+      <p className="text-text-light text-sm mb-8">Your food preferences and patterns</p>
+
+      <div className="space-y-8">
+        {/* Dietary Preferences */}
         <div>
           <label className="vitallity-label">Dietary Preferences</label>
           <ChipGroup
@@ -1026,41 +1311,105 @@ function Screen5({ data, update }: { data: OnboardingData; update: <K extends ke
               <Plus className="w-4 h-4" />
             </button>
           </div>
+
+          {/* Explanation cards */}
+          {data.dietaryPrefs.includes("Flexitarian") && (
+            <div className="bg-card rounded-[14px] border border-border p-4 mt-3">
+              <div className="flex items-start gap-2">
+                <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-sm font-medium text-foreground">Flexitarian</p>
+                  <p className="text-xs text-text-light mt-1">Primarily plant-based but occasionally includes meat, fish, or dairy. Focuses on whole foods, vegetables, and plant proteins while allowing flexibility for social situations or personal preference.</p>
+                </div>
+              </div>
+            </div>
+          )}
+          {data.dietaryPrefs.includes("Low FODMAP") && (
+            <div className="bg-card rounded-[14px] border border-border p-4 mt-3">
+              <div className="flex items-start gap-2">
+                <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-sm font-medium text-foreground">Low FODMAP</p>
+                  <p className="text-xs text-text-light mt-1">A diet that limits fermentable carbohydrates that can trigger IBS symptoms. Common high-FODMAP foods to avoid: wheat, onions, garlic, beans, certain fruits. Usually done in phases with a dietitian.</p>
+                </div>
+              </div>
+            </div>
+          )}
+          {data.dietaryPrefs.includes("Sattvic") && (
+            <div className="bg-card rounded-[14px] border border-border p-4 mt-3">
+              <div className="flex items-start gap-2">
+                <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-sm font-medium text-foreground">Sattvic</p>
+                  <p className="text-xs text-text-light mt-1">A yogic diet emphasizing fresh, seasonal, and minimally processed vegetarian foods. Avoids onion, garlic, caffeine, and alcohol. Focuses on grains, fruits, vegetables, nuts, and dairy for physical and mental clarity.</p>
+                </div>
+              </div>
+            </div>
+          )}
+          {data.dietaryPrefs.includes("Jain") && (
+            <div className="bg-card rounded-[14px] border border-border p-4 mt-3">
+              <div className="flex items-start gap-2">
+                <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-sm font-medium text-foreground">Jain</p>
+                  <p className="text-xs text-text-light mt-1">Strictly vegetarian, avoids root vegetables (potatoes, onions, garlic, carrots), mushrooms, and foods that may involve harming organisms. Eating before sunset is common practice.</p>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
+        {/* Current Eating Patterns */}
         <div>
-          <label className="vitallity-label">Current Eating Patterns</label>
-          <textarea
-            value={data.currentEating}
-            onChange={e => update("currentEating", e.target.value)}
-            rows={3}
-            placeholder="Describe a typical day of eating. Timings, home vs out, snacking..."
-            className="vitallity-input resize-none"
-            data-testid="input-current-eating"
+          <label className="vitallity-label">Meals Per Day</label>
+          <ChipGroup
+            options={mealsPerDayOptions}
+            selected={data.mealsPerDay ? [data.mealsPerDay] : []}
+            onChange={vals => update("mealsPerDay", vals[0] || "")}
           />
         </div>
 
         <div>
-          <label className="vitallity-label">Sleep & Stress</label>
-          <textarea
-            value={data.sleepStress}
-            onChange={e => update("sleepStress", e.target.value)}
-            rows={3}
-            placeholder="Hours, quality, timing, stress sources..."
-            className="vitallity-input resize-none"
-            data-testid="input-sleep-stress"
+          <label className="vitallity-label">Cooking Style</label>
+          <ChipGroup
+            options={cookingOptions}
+            selected={data.cookingStyle ? [data.cookingStyle] : []}
+            onChange={vals => update("cookingStyle", vals[0] || "")}
           />
         </div>
 
         <div>
-          <label className="vitallity-label">Constraints & Realities</label>
+          <label className="vitallity-label">Eating Challenges</label>
+          <ChipGroup
+            options={eatingChallengeOptions.map(c => ({ label: c }))}
+            selected={data.eatingChallenges}
+            onChange={vals => update("eatingChallenges", vals)}
+            multiple
+          />
+        </div>
+
+        <div>
+          <label className="vitallity-label">Additional Notes <span className="normal-case text-text-faint">(optional)</span></label>
           <textarea
-            value={data.constraints}
-            onChange={e => update("constraints", e.target.value)}
+            value={data.eatingNotes}
+            onChange={e => update("eatingNotes", e.target.value)}
+            rows={3}
+            placeholder="Anything else about your eating patterns..."
+            className="vitallity-input resize-none"
+            data-testid="input-eating-notes"
+          />
+        </div>
+
+        {/* Diet History */}
+        <div>
+          <label className="vitallity-label">Diet History</label>
+          <textarea
+            value={data.dietHistory}
+            onChange={e => update("dietHistory", e.target.value)}
             rows={4}
-            placeholder="Travel schedule, work hours, family, budget, kitchen access, injuries limiting movement, upcoming events..."
+            placeholder="Any diets you've tried? Keto, intermittent fasting, calorie counting, Ayurvedic? What was your experience?"
             className="vitallity-input resize-none"
-            data-testid="input-constraints"
+            data-testid="input-diet-history"
           />
         </div>
       </div>
@@ -1068,8 +1417,130 @@ function Screen5({ data, update }: { data: OnboardingData; update: <K extends ke
   );
 }
 
-// ─── Screen 6: Goals ─────────────────────────────────────────
-function Screen6({ data, update, bmi }: {
+// ─── Screen 6: Sleep, Stress & Constraints ───────────────────
+function Screen6({ data, update }: { data: OnboardingData; update: <K extends keyof OnboardingData>(k: K, v: OnboardingData[K]) => void }) {
+  const handleSleepIssues = (vals: string[]) => {
+    if (vals.includes("None") && !data.sleepIssues.includes("None")) {
+      update("sleepIssues", ["None"]);
+    } else {
+      update("sleepIssues", vals.filter(v => v !== "None"));
+    }
+  };
+
+  const handleStressSources = (vals: string[]) => {
+    if (vals.includes("None significant") && !data.stressSources.includes("None significant")) {
+      update("stressSources", ["None significant"]);
+    } else {
+      update("stressSources", vals.filter(v => v !== "None significant"));
+    }
+  };
+
+  return (
+    <div data-testid="screen-6">
+      <h2 className="font-display text-2xl font-bold mb-1">Sleep, stress & constraints</h2>
+      <p className="text-text-light text-sm mb-8">Factors that shape your capacity for change</p>
+
+      <div className="space-y-8">
+        {/* Sleep */}
+        <div>
+          <label className="vitallity-label">Hours of Sleep</label>
+          <ChipGroup
+            options={sleepHoursOptions}
+            selected={data.sleepHours ? [data.sleepHours] : []}
+            onChange={vals => update("sleepHours", vals[0] || "")}
+          />
+        </div>
+
+        <div>
+          <label className="vitallity-label">Sleep Quality</label>
+          <ChipGroup
+            options={sleepQualityOptions}
+            selected={data.sleepQuality ? [data.sleepQuality] : []}
+            onChange={vals => update("sleepQuality", vals[0] || "")}
+          />
+        </div>
+
+        <div>
+          <label className="vitallity-label">Sleep Issues</label>
+          <ChipGroup
+            options={sleepIssueOptions.map(s => ({ label: s }))}
+            selected={data.sleepIssues}
+            onChange={handleSleepIssues}
+            multiple
+          />
+        </div>
+
+        {/* Stress */}
+        <div>
+          <label className="vitallity-label">Stress Level</label>
+          <ChipGroup
+            options={stressLevelOptions}
+            selected={data.stressLevel ? [data.stressLevel] : []}
+            onChange={vals => update("stressLevel", vals[0] || "")}
+          />
+        </div>
+
+        <div>
+          <label className="vitallity-label">Stress Sources</label>
+          <ChipGroup
+            options={stressSourceOptions.map(s => ({ label: s }))}
+            selected={data.stressSources}
+            onChange={handleStressSources}
+            multiple
+          />
+        </div>
+
+        {/* Constraints */}
+        <div>
+          <label className="vitallity-label">Constraints & Realities</label>
+          <ChipGroup
+            options={constraintOptions.map(c => ({ label: c }))}
+            selected={data.constraintChoices}
+            onChange={vals => update("constraintChoices", vals)}
+            multiple
+          />
+          <div className="mt-3">
+            <input
+              type="text"
+              value={data.constraintOther}
+              onChange={e => update("constraintOther", e.target.value)}
+              placeholder="Other constraints..."
+              className="vitallity-input"
+              data-testid="input-constraint-other"
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Screen 7: What Worked / What Didn't ─────────────────────
+function Screen7({ data, update }: { data: OnboardingData; update: <K extends keyof OnboardingData>(k: K, v: OnboardingData[K]) => void }) {
+  return (
+    <div data-testid="screen-7">
+      <h2 className="font-display text-2xl font-bold mb-1">What worked vs. what didn't</h2>
+      <p className="text-text-light text-sm mb-8">Now that we know your history, reflect on past attempts</p>
+
+      <div className="space-y-6">
+        <div>
+          <label className="vitallity-label">Past Attempts</label>
+          <textarea
+            value={data.pastAttemptsWorked}
+            onChange={e => update("pastAttemptsWorked", e.target.value)}
+            rows={8}
+            placeholder="Be honest -- it's genuinely helpful. 'Keto worked for 2 months but unsustainable. Walking was great until monsoons. I'm good with discipline for 3 weeks then fall off...'"
+            className="vitallity-input resize-none"
+            data-testid="input-past-attempts"
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Screen 8: Goals ─────────────────────────────────────────
+function Screen8({ data, update, bmi }: {
   data: OnboardingData;
   update: <K extends keyof OnboardingData>(k: K, v: OnboardingData[K]) => void;
   bmi: number;
@@ -1087,7 +1558,6 @@ function Screen6({ data, update, bmi }: {
     { label: "Overall Wellness", description: "Just feel better in general" },
   ];
 
-  // BMI-driven initial goal suggestions (apply once)
   useEffect(() => {
     if (data.goals.length > 0) return;
     const preselected: string[] = [];
@@ -1123,17 +1593,16 @@ function Screen6({ data, update, bmi }: {
     update("targetWeightKg", data.targetWeightUnit === "lbs" ? Math.round(val / 2.20462) : val);
   };
 
-  // Rate warning
   const weeksForTimeline = data.weightTimeline === "3 months" ? 12 : data.weightTimeline === "6 months" ? 24 : data.weightTimeline === "1 year" ? 52 : 0;
   const kgToLose = data.weightKg - data.targetWeightKg;
   const ratePerWeek = weeksForTimeline > 0 ? kgToLose / weeksForTimeline : 0;
   const showRateWarning = ratePerWeek > 1 && weeksForTimeline > 0;
 
-  // Compound cards
-  const hasCondition = (name: string) => data.chronicConditions?.includes(name);
+  const conditionNames = data.healthConditions.map(c => c.condition);
+  const hasCondition = (name: string) => conditionNames.includes(name);
 
   return (
-    <div data-testid="screen-6">
+    <div data-testid="screen-8">
       <h2 className="font-display text-2xl font-bold mb-1">Your health goals</h2>
       <p className="text-text-light text-sm mb-8">What matters most to you right now?</p>
 
@@ -1285,18 +1754,17 @@ function Screen6({ data, update, bmi }: {
   );
 }
 
-// ─── Screen 7: Calibration ───────────────────────────────────
-function Screen7({ data, update }: { data: OnboardingData; update: <K extends keyof OnboardingData>(k: K, v: OnboardingData[K]) => void }) {
+// ─── Screen 9: Calibration / Self-Assessment ─────────────────
+function Screen9({ data, update }: { data: OnboardingData; update: <K extends keyof OnboardingData>(k: K, v: OnboardingData[K]) => void }) {
   const pastText = (data.pastAttemptsWorked || "").toLowerCase();
   const showCrossValidation = data.selfDiscipline >= 8 &&
     (pastText.includes("fall off") || pastText.includes("couldn't maintain") || pastText.includes("stopped after") || pastText.includes("inconsist"));
 
   return (
-    <div data-testid="screen-7">
+    <div data-testid="screen-9">
       <h2 className="font-display text-2xl font-bold mb-1">Self-assessment</h2>
       <p className="text-text-light text-sm mb-6">Honest answers lead to realistic, lasting plans</p>
 
-      {/* Explanation card */}
       <div className="bg-violet-faded rounded-[14px] p-5 mb-8 border border-violet/15" data-testid="calibration-explainer">
         <p className="text-sm text-violet leading-relaxed">
           Research shows people tend to overestimate their knowledge and underestimate the difficulty of change. By being honest here, we can give you realistic plans that actually stick -- rather than ambitious plans that fail in week 2.
@@ -1304,7 +1772,6 @@ function Screen7({ data, update }: { data: OnboardingData; update: <K extends ke
       </div>
 
       <div className="space-y-8">
-        {/* Nutrition Knowledge */}
         <div>
           <p className="text-sm font-medium text-foreground mb-4">
             How well do you understand nutrition -- calories, macros, what to eat for your goals?
@@ -1324,7 +1791,6 @@ function Screen7({ data, update }: { data: OnboardingData; update: <K extends ke
           )}
         </div>
 
-        {/* Exercise Knowledge */}
         <div>
           <p className="text-sm font-medium text-foreground mb-4">
             How well do you understand exercise -- form, programming, what's right for your body?
@@ -1344,7 +1810,6 @@ function Screen7({ data, update }: { data: OnboardingData; update: <K extends ke
           )}
         </div>
 
-        {/* Discipline */}
         <div>
           <p className="text-sm font-medium text-foreground mb-4">
             Historically, how disciplined have you been about health routines?
@@ -1370,7 +1835,6 @@ function Screen7({ data, update }: { data: OnboardingData; update: <K extends ke
           )}
         </div>
 
-        {/* Consistency */}
         <div>
           <p className="text-sm font-medium text-foreground mb-4">
             How long do your health efforts typically last before you fall off?
@@ -1390,7 +1854,6 @@ function Screen7({ data, update }: { data: OnboardingData; update: <K extends ke
           )}
         </div>
 
-        {/* Why now */}
         <div>
           <label className="vitallity-label">Why Now?</label>
           <textarea
@@ -1407,8 +1870,8 @@ function Screen7({ data, update }: { data: OnboardingData; update: <K extends ke
   );
 }
 
-// ─── Screen 8: Milestones ────────────────────────────────────
-function Screen8({ data, update }: { data: OnboardingData; update: <K extends keyof OnboardingData>(k: K, v: OnboardingData[K]) => void }) {
+// ─── Screen 10: Milestones ───────────────────────────────────
+function Screen10({ data, update }: { data: OnboardingData; update: <K extends keyof OnboardingData>(k: K, v: OnboardingData[K]) => void }) {
   const showCalibrationWarning = data.selfDiscipline >= 8 && data.consistencyHistory < 5;
 
   const loadSuggestions = () => {
@@ -1454,11 +1917,10 @@ function Screen8({ data, update }: { data: OnboardingData; update: <K extends ke
   };
 
   return (
-    <div data-testid="screen-8">
+    <div data-testid="screen-10">
       <h2 className="font-display text-2xl font-bold mb-1">Milestone builder</h2>
       <p className="text-text-light text-sm mb-6">Break your goals into trackable milestones</p>
 
-      {/* Context card */}
       <div className="bg-primary/10 rounded-[14px] p-5 mb-6 border border-primary/15" data-testid="milestone-context">
         <p className="text-sm text-primary leading-relaxed">
           Big goals are achieved through small, trackable milestones. We'll break your goals into milestones -- each with a measurable target, a timeframe, and weekly steps. As life happens, we'll adjust together.
@@ -1485,7 +1947,6 @@ function Screen8({ data, update }: { data: OnboardingData; update: <K extends ke
         </button>
       )}
 
-      {/* Milestone cards */}
       <div className="space-y-5">
         {data.milestones.map((m, mIdx) => (
           <div key={mIdx} className="vitallity-card relative" data-testid={`milestone-${mIdx}`}>
@@ -1493,6 +1954,7 @@ function Screen8({ data, update }: { data: OnboardingData; update: <K extends ke
               type="button"
               onClick={() => removeMilestone(mIdx)}
               className="absolute top-4 right-4 text-text-light hover:text-rose transition-colors"
+              aria-label={`Remove milestone ${mIdx + 1}`}
             >
               <Trash2 className="w-4 h-4" />
             </button>
@@ -1569,7 +2031,6 @@ function Screen8({ data, update }: { data: OnboardingData; update: <K extends ke
         ))}
       </div>
 
-      {/* Add custom milestone */}
       <button
         type="button"
         onClick={addCustomMilestone}
@@ -1583,8 +2044,8 @@ function Screen8({ data, update }: { data: OnboardingData; update: <K extends ke
   );
 }
 
-// ─── Screen 9: Journey Review ────────────────────────────────
-function Screen9({ data, bmi, bmiCategory }: { data: OnboardingData; bmi: number; bmiCategory: string }) {
+// ─── Screen 11: Journey Review ───────────────────────────────
+function Screen11({ data, bmi, bmiCategory }: { data: OnboardingData; bmi: number; bmiCategory: string }) {
   const scoreColor = (val: number) => {
     if (val <= 4) return "text-rose";
     if (val <= 7) return "text-gold";
@@ -1598,9 +2059,10 @@ function Screen9({ data, bmi, bmiCategory }: { data: OnboardingData; bmi: number
   };
 
   const showCalibrationWarning = data.selfDiscipline >= 8 || data.consistencyHistory >= 8;
+  const conditionNames = data.healthConditions.filter(c => c.condition !== "None currently").map(c => c.condition);
 
   return (
-    <div data-testid="screen-9">
+    <div data-testid="screen-11">
       <h2 className="font-display text-2xl font-bold mb-1">Your journey map</h2>
       <p className="text-text-light text-sm mb-8">Review your information before we begin</p>
 
@@ -1634,21 +2096,36 @@ function Screen9({ data, bmi, bmiCategory }: { data: OnboardingData; bmi: number
           </div>
         </div>
 
-        {/* Conditions card */}
-        {(data.chronicConditions.length > 0 || data.medications.length > 0) && (
+        {/* Health Conditions card */}
+        {(conditionNames.length > 0 || data.medications.length > 0) && (
           <div className="vitallity-card" data-testid="review-conditions">
             <h3 className="vitallity-label">Health Conditions</h3>
-            {data.chronicConditions.length > 0 && (
+            {conditionNames.length > 0 && (
               <div className="mb-3">
-                <div className="text-xs text-text-light mb-1">Chronic</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {data.chronicConditions.map(c => (
-                    <span key={c} className="bg-primary/8 text-primary text-xs rounded-full px-2.5 py-1">{c}</span>
+                <div className="space-y-1.5">
+                  {data.healthConditions.filter(c => c.condition !== "None currently").map(c => (
+                    <div key={c.condition} className="flex items-center gap-2">
+                      <span className="bg-primary/8 text-primary text-xs rounded-full px-2.5 py-1">{c.condition}</span>
+                      {c.duration && <span className="text-[10px] text-text-light">{c.duration}</span>}
+                    </div>
                   ))}
                 </div>
               </div>
             )}
-            {data.painAreas.length > 0 && (
+            {data.familyConditions.length > 0 && !data.familyConditions.includes("None known") && (
+              <div className="mb-3">
+                <div className="text-xs text-text-light mb-1">Family History</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {data.familyConditions.map(c => (
+                    <span key={c} className="bg-accent/8 text-accent text-xs rounded-full px-2.5 py-1">{c}</span>
+                  ))}
+                  {data.familyHistoryOther && (
+                    <span className="bg-accent/8 text-accent text-xs rounded-full px-2.5 py-1">{data.familyHistoryOther}</span>
+                  )}
+                </div>
+              </div>
+            )}
+            {data.painAreas.length > 0 && !data.painAreas.includes("None") && (
               <div className="mb-3">
                 <div className="text-xs text-text-light mb-1">Pain Areas</div>
                 <div className="flex flex-wrap gap-1.5">
@@ -1670,6 +2147,53 @@ function Screen9({ data, bmi, bmiCategory }: { data: OnboardingData; bmi: number
             )}
           </div>
         )}
+
+        {/* Lifestyle card */}
+        <div className="vitallity-card" data-testid="review-lifestyle">
+          <h3 className="vitallity-label">Lifestyle</h3>
+          <div className="space-y-2 text-sm">
+            {data.occupationActivity && (
+              <div className="flex justify-between">
+                <span className="text-text-light">Occupation</span>
+                <span className="font-medium">{data.occupationActivity}</span>
+              </div>
+            )}
+            {data.exerciseHistoryOption && (
+              <div className="flex justify-between">
+                <span className="text-text-light">Exercise History</span>
+                <span className="font-medium text-right max-w-[200px]">{data.exerciseHistoryOption}</span>
+              </div>
+            )}
+            {data.exerciseComfort && (
+              <div className="flex justify-between">
+                <span className="text-text-light">Exercise Comfort</span>
+                <span className="font-medium text-right max-w-[200px]">{data.exerciseComfort}</span>
+              </div>
+            )}
+            {data.sleepHours && (
+              <div className="flex justify-between">
+                <span className="text-text-light">Sleep</span>
+                <span className="font-medium">{data.sleepHours} ({data.sleepQuality || "N/A"})</span>
+              </div>
+            )}
+            {data.stressLevel && (
+              <div className="flex justify-between">
+                <span className="text-text-light">Stress</span>
+                <span className="font-medium">{data.stressLevel}</span>
+              </div>
+            )}
+          </div>
+          {data.constraintChoices.length > 0 && (
+            <div className="mt-3">
+              <div className="text-xs text-text-light mb-1">Constraints</div>
+              <div className="flex flex-wrap gap-1.5">
+                {data.constraintChoices.map(c => (
+                  <span key={c} className="bg-slate/8 text-slate text-xs rounded-full px-2.5 py-1">{c}</span>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
 
         {/* Goals card */}
         <div className="vitallity-card" data-testid="review-goals">

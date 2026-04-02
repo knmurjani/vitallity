@@ -221,6 +221,26 @@ export default function Dashboard() {
           <MoveRight className="w-5 h-5 text-[hsl(var(--accent))] flex-shrink-0" />
         </button>
 
+        {/* Daily Log CTA Card */}
+        <button
+          onClick={() => setLocation("/daily-log")}
+          className="w-full bg-primary/5 rounded-2xl p-5 text-left flex items-center gap-4"
+          data-testid="daily-log-cta"
+        >
+          <div className="w-12 h-12 rounded-xl bg-primary/15 flex items-center justify-center flex-shrink-0">
+            <ClipboardList className="w-6 h-6 text-primary" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="font-display text-lg font-bold text-foreground">
+              Daily Log
+            </p>
+            <p className="text-text-mid text-sm">
+              Track nutrition, activity, sleep & wellness
+            </p>
+          </div>
+          <MoveRight className="w-5 h-5 text-primary flex-shrink-0" />
+        </button>
+
         {/* Calibration Insight Card */}
         {calibration && calibration.gaps.length > 0 && (
           <div className="bg-[hsl(var(--violet))]/5 border border-[hsl(var(--violet))]/15 rounded-2xl p-4" data-testid="calibration-card">

@@ -18,6 +18,8 @@ import {
   type CalibrationSnapshot,
   type NotificationPref,
   type PhoneOtp,
+  type DailyLog,
+  dailyLogs,
   users,
   profiles,
   userConditions,
@@ -281,6 +283,32 @@ function ensureTables() {
       verified INTEGER DEFAULT 0,
       created_at TEXT DEFAULT CURRENT_TIMESTAMP
     );
+
+    CREATE TABLE IF NOT EXISTS daily_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      date TEXT NOT NULL,
+      calories INTEGER,
+      protein INTEGER,
+      carbs INTEGER,
+      fat INTEGER,
+      sugar INTEGER,
+      fiber INTEGER,
+      water_ml INTEGER,
+      steps INTEGER,
+      active_minutes INTEGER,
+      activity_type TEXT,
+      medication TEXT,
+      sleep_hours REAL,
+      sleep_quality INTEGER,
+      stress_level INTEGER,
+      mood INTEGER,
+      energy_level INTEGER,
+      pain_level INTEGER,
+      notes TEXT,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(user_id, date)
+    );
   `);
 }
 
@@ -400,6 +428,11 @@ export interface IStorage {
 
   // Phase 4: Data export
   getFullExportData(userId: number): any;
+
+  // Daily Logs
+  getDailyLog(userId: number, date: string): DailyLog | undefined;
+  getDailyLogs(userId: number, startDate: string, endDate: string): DailyLog[];
+  upsertDailyLog(data: Partial<DailyLog> & { userId: number; date: string }): DailyLog;
 
   // Auth: Google + Phone
   findUserByGoogleId(googleId: string): User | undefined;
@@ -888,6 +921,37 @@ export class DatabaseStorage implements IStorage {
       calibrationSnapshots: calibrations,
       notificationPrefs: notifPrefs,
     };
+  }
+
+  // ==================== DAILY LOGS ====================
+
+  getDailyLog(userId: number, date: string): DailyLog | undefined {
+    return db.select().from(dailyLogs)
+      .where(and(eq(dailyLogs.userId, userId), eq(dailyLogs.date, date)))
+      .get();
+  }
+
+  getDailyLogs(userId: number, startDate: string, endDate: string): DailyLog[] {
+    return db.select().from(dailyLogs)
+      .where(and(
+        eq(dailyLogs.userId, userId),
+        between(dailyLogs.date, startDate, endDate)
+      ))
+      .orderBy(desc(dailyLogs.date))
+      .all();
+  }
+
+  upsertDailyLog(data: Partial<DailyLog> & { userId: number; date: string }): DailyLog {
+    const existing = this.getDailyLog(data.userId, data.date);
+    if (existing) {
+      const { userId, date, id, createdAt, ...updates } = data as any;
+      db.update(dailyLogs).set(updates).where(eq(dailyLogs.id, existing.id)).run();
+      return this.getDailyLog(data.userId, data.date)!;
+    }
+    return db.insert(dailyLogs).values({
+      ...data,
+      createdAt: new Date().toISOString(),
+    }).returning().get();
   }
 
   // ==================== AUTH: GOOGLE + PHONE ====================
