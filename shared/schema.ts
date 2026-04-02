@@ -4,11 +4,15 @@ import { z } from "zod";
 
 export const users = sqliteTable("users", {
   id: integer("id").primaryKey({ autoIncrement: true }),
-  email: text("email").notNull().unique(),
-  passwordHash: text("password_hash").notNull(),
+  email: text("email").unique(),
+  passwordHash: text("password_hash").notNull().default(""),
   onboardingCompleted: integer("onboarding_completed", { mode: "boolean" }).default(false),
   onboardingStep: integer("onboarding_step").default(1),
   createdAt: text("created_at").default("CURRENT_TIMESTAMP"),
+  googleId: text("google_id").unique(),
+  phone: text("phone").unique(),
+  authProvider: text("auth_provider").default("email"),
+  avatarUrl: text("avatar_url"),
 });
 
 export const profiles = sqliteTable("profiles", {
@@ -227,6 +231,17 @@ export const notificationPrefs = sqliteTable("notification_prefs", {
   maxPerDay: integer("max_per_day").default(3),
 });
 
+// ==================== AUTH: PHONE OTP ====================
+
+export const phoneOtps = sqliteTable("phone_otps", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  phone: text("phone").notNull(),
+  otp: text("otp").notNull(),
+  expiresAt: text("expires_at").notNull(),
+  verified: integer("verified", { mode: "boolean" }).default(false),
+  createdAt: text("created_at").default("CURRENT_TIMESTAMP"),
+});
+
 // Zod schemas for validation
 export const insertUserSchema = createInsertSchema(users).pick({
   email: true,
@@ -270,3 +285,19 @@ export type WeeklyReview = typeof weeklyReviews.$inferSelect;
 export type MilestoneHistoryEntry = typeof milestoneHistory.$inferSelect;
 export type CalibrationSnapshot = typeof calibrationSnapshots.$inferSelect;
 export type NotificationPref = typeof notificationPrefs.$inferSelect;
+
+// Auth types
+export type PhoneOtp = typeof phoneOtps.$inferSelect;
+
+export const phoneOtpRequestSchema = z.object({
+  phone: z.string().min(10).max(15),
+});
+
+export const phoneOtpVerifySchema = z.object({
+  phone: z.string().min(10).max(15),
+  otp: z.string().length(6),
+});
+
+export const googleAuthSchema = z.object({
+  credential: z.string(),
+});

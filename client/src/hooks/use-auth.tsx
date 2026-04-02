@@ -15,6 +15,9 @@ interface AuthContextType {
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
   signup: (email: string, password: string) => Promise<void>;
+  loginWithGoogle: (credential: string) => Promise<void>;
+  sendPhoneOtp: (phone: string) => Promise<void>;
+  verifyPhoneOtp: (phone: string, otp: string) => Promise<void>;
   logout: () => void;
   refreshUser: () => Promise<void>;
 }
@@ -76,12 +79,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAuth(data.token, data.user);
   }, [setAuth]);
 
+  const loginWithGoogle = useCallback(async (credential: string) => {
+    const res = await apiRequest("POST", "/api/auth/google", { credential });
+    const data = await res.json();
+    setAuth(data.token, data.user);
+  }, [setAuth]);
+
+  const sendPhoneOtp = useCallback(async (phone: string) => {
+    await apiRequest("POST", "/api/auth/phone/send-otp", { phone });
+  }, []);
+
+  const verifyPhoneOtp = useCallback(async (phone: string, otp: string) => {
+    const res = await apiRequest("POST", "/api/auth/phone/verify-otp", { phone, otp });
+    const data = await res.json();
+    setAuth(data.token, data.user);
+  }, [setAuth]);
+
   const logout = useCallback(() => {
     setAuth(null, null);
   }, [setAuth]);
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, signup, logout, refreshUser }}>
+    <AuthContext.Provider value={{ user, token, loading, login, signup, loginWithGoogle, sendPhoneOtp, verifyPhoneOtp, logout, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );

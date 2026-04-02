@@ -17,6 +17,7 @@ import {
   type MilestoneHistoryEntry,
   type CalibrationSnapshot,
   type NotificationPref,
+  type PhoneOtp,
   users,
   profiles,
   userConditions,
@@ -35,15 +36,255 @@ import {
   milestoneHistory,
   calibrationSnapshots,
   notificationPrefs,
+  phoneOtps,
 } from "@shared/schema";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import Database from "better-sqlite3";
-import { eq, and, desc, between, asc } from "drizzle-orm";
+import { eq, and, desc, between, asc, lt } from "drizzle-orm";
 
 const sqlite = new Database("data.db");
 sqlite.pragma("journal_mode = WAL");
 
 export const db = drizzle(sqlite);
+
+// Auto-create tables on startup
+function ensureTables() {
+  sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS users (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      email TEXT UNIQUE,
+      password_hash TEXT NOT NULL DEFAULT '',
+      onboarding_completed INTEGER DEFAULT 0,
+      onboarding_step INTEGER DEFAULT 1,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      google_id TEXT UNIQUE,
+      phone TEXT UNIQUE,
+      auth_provider TEXT DEFAULT 'email',
+      avatar_url TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS profiles (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      name TEXT,
+      age INTEGER,
+      gender TEXT,
+      height_cm INTEGER,
+      weight_kg INTEGER,
+      target_weight_kg INTEGER,
+      bmi TEXT,
+      health_history TEXT,
+      family_history TEXT,
+      exercise_history TEXT,
+      diet_history TEXT,
+      past_attempts_worked TEXT,
+      activity_level TEXT,
+      exercise_comfort TEXT,
+      current_eating TEXT,
+      sleep_stress TEXT,
+      constraints TEXT,
+      nutrition_knowledge INTEGER,
+      exercise_knowledge INTEGER,
+      self_discipline INTEGER,
+      consistency_history INTEGER,
+      why_now TEXT,
+      custom_goal TEXT,
+      weight_timeline TEXT,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS user_conditions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      condition_name TEXT NOT NULL,
+      is_chronic INTEGER DEFAULT 1,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS user_pain_areas (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      area_name TEXT NOT NULL,
+      auto_suggested INTEGER DEFAULT 0
+    );
+
+    CREATE TABLE IF NOT EXISTS user_medications (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      medication_name TEXT NOT NULL,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS user_dietary_prefs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      preference_name TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS user_activities (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      activity_name TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS user_goals (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      goal_type TEXT NOT NULL,
+      custom_description TEXT,
+      target_value TEXT,
+      target_timeline TEXT,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS milestones (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      goal_id INTEGER,
+      title TEXT NOT NULL,
+      target TEXT,
+      timeframe TEXT,
+      status TEXT DEFAULT 'planned',
+      moved_count INTEGER DEFAULT 0,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS milestone_steps (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      milestone_id INTEGER NOT NULL,
+      week_number INTEGER NOT NULL,
+      description TEXT NOT NULL,
+      status TEXT DEFAULT 'pending'
+    );
+
+    CREATE TABLE IF NOT EXISTS check_ins (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      date TEXT NOT NULL,
+      time_of_day TEXT,
+      energy INTEGER,
+      mood INTEGER,
+      stress INTEGER,
+      sleep_quality INTEGER,
+      weight INTEGER,
+      pain_level INTEGER,
+      skin_rating INTEGER,
+      pain_notes TEXT,
+      help_request TEXT,
+      exercise_types TEXT,
+      exercise_duration INTEGER,
+      traveling INTEGER DEFAULT 0,
+      plans TEXT,
+      notes TEXT,
+      total_calories INTEGER,
+      total_protein INTEGER,
+      total_carbs INTEGER,
+      total_fat INTEGER,
+      total_water_ml INTEGER,
+      insights_json TEXT,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS food_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      check_in_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      food_name TEXT NOT NULL,
+      meal_type TEXT NOT NULL,
+      quantity TEXT NOT NULL,
+      unit TEXT NOT NULL,
+      source TEXT DEFAULT 'Homemade',
+      calories INTEGER,
+      protein INTEGER,
+      carbs INTEGER,
+      fat INTEGER
+    );
+
+    CREATE TABLE IF NOT EXISTS water_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      check_in_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      label TEXT NOT NULL,
+      amount_ml INTEGER NOT NULL,
+      quantity INTEGER DEFAULT 1
+    );
+
+    CREATE TABLE IF NOT EXISTS chat_messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      date TEXT NOT NULL,
+      role TEXT NOT NULL,
+      content TEXT NOT NULL,
+      metadata TEXT,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS weekly_reviews (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      week_start_date TEXT NOT NULL,
+      week_end_date TEXT NOT NULL,
+      summary_json TEXT NOT NULL,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS milestone_history (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      milestone_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      event_type TEXT NOT NULL,
+      old_target TEXT,
+      new_target TEXT,
+      old_timeframe TEXT,
+      new_timeframe TEXT,
+      reason_category TEXT,
+      reason_text TEXT,
+      step_id INTEGER,
+      metadata TEXT,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS calibration_snapshots (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      date TEXT NOT NULL,
+      food_logging_pct INTEGER,
+      exercise_adherence_pct INTEGER,
+      checkin_consistency_pct INTEGER,
+      calorie_accuracy_pct INTEGER,
+      gaps_json TEXT,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS notification_prefs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      morning_reminder INTEGER DEFAULT 1,
+      morning_time TEXT DEFAULT '08:00',
+      lunch_reminder INTEGER DEFAULT 1,
+      lunch_time TEXT DEFAULT '12:30',
+      water_reminder INTEGER DEFAULT 1,
+      water_time TEXT DEFAULT '15:00',
+      evening_reminder INTEGER DEFAULT 1,
+      evening_time TEXT DEFAULT '18:00',
+      medication_reminder INTEGER DEFAULT 0,
+      medication_time TEXT,
+      max_per_day INTEGER DEFAULT 3
+    );
+
+    CREATE TABLE IF NOT EXISTS phone_otps (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      phone TEXT NOT NULL,
+      otp TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      verified INTEGER DEFAULT 0,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+}
+
+ensureTables();
 
 export interface IStorage {
   // Users
@@ -159,6 +400,18 @@ export interface IStorage {
 
   // Phase 4: Data export
   getFullExportData(userId: number): any;
+
+  // Auth: Google + Phone
+  findUserByGoogleId(googleId: string): User | undefined;
+  findUserByPhone(phone: string): User | undefined;
+  createGoogleUser(email: string, googleId: string, name: string, avatarUrl?: string): User;
+  createPhoneUser(phone: string): User;
+
+  // Phone OTP
+  createPhoneOtp(phone: string, otp: string, expiresAt: string): void;
+  getLatestPhoneOtp(phone: string): { otp: string; expiresAt: string; verified: boolean | null } | undefined;
+  markPhoneOtpVerified(phone: string): void;
+  cleanupExpiredOtps(): void;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -635,6 +888,71 @@ export class DatabaseStorage implements IStorage {
       calibrationSnapshots: calibrations,
       notificationPrefs: notifPrefs,
     };
+  }
+
+  // ==================== AUTH: GOOGLE + PHONE ====================
+
+  findUserByGoogleId(googleId: string): User | undefined {
+    return db.select().from(users).where(eq(users.googleId, googleId)).get();
+  }
+
+  findUserByPhone(phone: string): User | undefined {
+    return db.select().from(users).where(eq(users.phone, phone)).get();
+  }
+
+  createGoogleUser(email: string, googleId: string, name: string, avatarUrl?: string): User {
+    const user = db.insert(users).values({
+      email,
+      passwordHash: "",
+      googleId,
+      authProvider: "google",
+      avatarUrl: avatarUrl || null,
+    }).returning().get();
+
+    // Create profile with name
+    db.insert(profiles).values({
+      userId: user.id,
+      name,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }).run();
+
+    return user;
+  }
+
+  createPhoneUser(phone: string): User {
+    return db.insert(users).values({
+      phone,
+      passwordHash: "",
+      authProvider: "phone",
+    }).returning().get();
+  }
+
+  createPhoneOtp(phone: string, otp: string, expiresAt: string): void {
+    db.insert(phoneOtps).values({
+      phone,
+      otp,
+      expiresAt,
+      createdAt: new Date().toISOString(),
+    }).run();
+  }
+
+  getLatestPhoneOtp(phone: string): { otp: string; expiresAt: string; verified: boolean | null } | undefined {
+    return db.select({ otp: phoneOtps.otp, expiresAt: phoneOtps.expiresAt, verified: phoneOtps.verified })
+      .from(phoneOtps)
+      .where(eq(phoneOtps.phone, phone))
+      .orderBy(desc(phoneOtps.createdAt))
+      .limit(1)
+      .get();
+  }
+
+  markPhoneOtpVerified(phone: string): void {
+    db.update(phoneOtps).set({ verified: true }).where(eq(phoneOtps.phone, phone)).run();
+  }
+
+  cleanupExpiredOtps(): void {
+    const now = new Date().toISOString();
+    db.delete(phoneOtps).where(lt(phoneOtps.expiresAt, now)).run();
   }
 
   // ==================== SETTINGS / RESET ====================

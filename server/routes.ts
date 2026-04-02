@@ -3,14 +3,14 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import { signupSchema, loginSchema } from "@shared/schema";
+import { signupSchema, loginSchema, googleAuthSchema, phoneOtpRequestSchema, phoneOtpVerifySchema } from "@shared/schema";
 import { searchFoods } from "@shared/foods";
 import { callHaiku } from "./ai/haiku";
 import { callSonnet } from "./ai/sonnet";
 import { callOpus } from "./ai/opus";
 import { getUserContext, buildInsightSystemPrompt, buildChatSystemPrompt, buildMotivationPrompt, buildWeeklyReviewPrompt } from "./ai/prompts";
 
-const JWT_SECRET = "vitallity-dev-secret-2026";
+const JWT_SECRET = process.env.JWT_SECRET || "vitallity-dev-secret-2026";
 
 interface JwtPayload {
   userId: number;
@@ -25,8 +25,8 @@ declare global {
   }
 }
 
-function signToken(user: { id: number; email: string }): string {
-  return jwt.sign({ userId: user.id, email: user.email }, JWT_SECRET, { expiresIn: "7d" });
+function signToken(user: { id: number; email?: string | null; phone?: string | null }): string {
+  return jwt.sign({ userId: user.id, email: user.email || user.phone || "" }, JWT_SECRET, { expiresIn: "7d" });
 }
 
 function extractUser(req: Request, res: Response, next: NextFunction): void {
@@ -139,6 +139,173 @@ export async function registerRoutes(
       },
       profile: profile ? { name: profile.name } : null,
     });
+  });
+
+  // ==================== GOOGLE AUTH ====================
+
+  app.post("/api/auth/google", async (req: Request, res: Response) => {
+    try {
+      const parsed = googleAuthSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ message: "Invalid credential" });
+        return;
+      }
+
+      const { credential } = parsed.data;
+      const googleClientId = process.env.GOOGLE_CLIENT_ID || "";
+
+      // Verify Google ID token
+      const tokenRes = await fetch(
+        `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`
+      );
+      if (!tokenRes.ok) {
+        res.status(401).json({ message: "Invalid Google token" });
+        return;
+      }
+
+      const payload = await tokenRes.json();
+      const { sub: googleId, email, name, picture } = payload;
+
+      if (googleClientId && payload.aud !== googleClientId) {
+        res.status(401).json({ message: "Token audience mismatch" });
+        return;
+      }
+
+      // Find or create user
+      let user = storage.findUserByGoogleId(googleId);
+      if (!user && email) {
+        user = storage.getUserByEmail(email);
+      }
+      if (!user) {
+        user = storage.createGoogleUser(email || "", googleId, name || "", picture || undefined);
+      }
+
+      const token = signToken(user!);
+      const profile = storage.getProfile(user!.id);
+
+      res.json({
+        token,
+        user: {
+          id: user!.id,
+          email: user!.email,
+          onboardingCompleted: user!.onboardingCompleted,
+          onboardingStep: user!.onboardingStep,
+          name: profile?.name,
+        },
+      });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Google auth failed" });
+    }
+  });
+
+  // ==================== PHONE OTP AUTH ====================
+
+  app.post("/api/auth/phone/send-otp", async (req: Request, res: Response) => {
+    try {
+      const parsed = phoneOtpRequestSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ message: "Invalid phone number" });
+        return;
+      }
+
+      const { phone } = parsed.data;
+
+      // Generate 6-digit OTP
+      const otp = String(Math.floor(100000 + Math.random() * 900000));
+      const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
+
+      // Store OTP
+      storage.cleanupExpiredOtps();
+      storage.createPhoneOtp(phone, otp, expiresAt);
+
+      // Send via Twilio
+      const twilioSid = process.env.TWILIO_ACCOUNT_SID;
+      const twilioToken = process.env.TWILIO_AUTH_TOKEN;
+      const twilioPhone = process.env.TWILIO_PHONE_NUMBER;
+
+      if (twilioSid && twilioToken && twilioPhone) {
+        try {
+          await fetch(
+            `https://api.twilio.com/2010-04-01/Accounts/${twilioSid}/Messages.json`,
+            {
+              method: "POST",
+              headers: {
+                Authorization: "Basic " + Buffer.from(`${twilioSid}:${twilioToken}`).toString("base64"),
+                "Content-Type": "application/x-www-form-urlencoded",
+              },
+              body: new URLSearchParams({
+                To: phone,
+                From: twilioPhone,
+                Body: `Your Vitallity code is: ${otp}`,
+              }).toString(),
+            }
+          );
+        } catch (smsErr) {
+          console.error("Twilio SMS error:", smsErr);
+          // Still return success — OTP is stored, user can verify in dev mode
+        }
+      } else {
+        console.log(`[DEV] OTP for ${phone}: ${otp}`);
+      }
+
+      res.json({ success: true, message: "OTP sent" });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Failed to send OTP" });
+    }
+  });
+
+  app.post("/api/auth/phone/verify-otp", (req: Request, res: Response) => {
+    try {
+      const parsed = phoneOtpVerifySchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ message: "Invalid phone or OTP format" });
+        return;
+      }
+
+      const { phone, otp } = parsed.data;
+      const latest = storage.getLatestPhoneOtp(phone);
+
+      if (!latest) {
+        res.status(401).json({ message: "No OTP found. Please request a new code." });
+        return;
+      }
+
+      if (new Date(latest.expiresAt) < new Date()) {
+        res.status(401).json({ message: "OTP expired. Please request a new code." });
+        return;
+      }
+
+      if (latest.otp !== otp) {
+        res.status(401).json({ message: "Incorrect code. Please try again." });
+        return;
+      }
+
+      // Mark OTP as verified
+      storage.markPhoneOtpVerified(phone);
+
+      // Find or create user
+      let user = storage.findUserByPhone(phone);
+      if (!user) {
+        user = storage.createPhoneUser(phone);
+      }
+
+      const token = signToken(user);
+      const profile = storage.getProfile(user.id);
+
+      res.json({
+        token,
+        user: {
+          id: user.id,
+          email: user.email,
+          phone: user.phone,
+          onboardingCompleted: user.onboardingCompleted,
+          onboardingStep: user.onboardingStep,
+          name: profile?.name,
+        },
+      });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "OTP verification failed" });
+    }
   });
 
   // ==================== ONBOARDING ====================
