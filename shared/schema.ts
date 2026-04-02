@@ -1,0 +1,196 @@
+import { sqliteTable, text, integer } from "drizzle-orm/sqlite-core";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod";
+
+export const users = sqliteTable("users", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  onboardingCompleted: integer("onboarding_completed", { mode: "boolean" }).default(false),
+  onboardingStep: integer("onboarding_step").default(1),
+  createdAt: text("created_at").default("CURRENT_TIMESTAMP"),
+});
+
+export const profiles = sqliteTable("profiles", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: integer("user_id").notNull(),
+  name: text("name"),
+  age: integer("age"),
+  gender: text("gender"),
+  heightCm: integer("height_cm"),
+  weightKg: integer("weight_kg"),
+  targetWeightKg: integer("target_weight_kg"),
+  bmi: text("bmi"),
+  healthHistory: text("health_history"),
+  familyHistory: text("family_history"),
+  exerciseHistory: text("exercise_history"),
+  dietHistory: text("diet_history"),
+  pastAttemptsWorked: text("past_attempts_worked"),
+  activityLevel: text("activity_level"),
+  exerciseComfort: text("exercise_comfort"),
+  currentEating: text("current_eating"),
+  sleepStress: text("sleep_stress"),
+  constraints: text("constraints"),
+  nutritionKnowledge: integer("nutrition_knowledge"),
+  exerciseKnowledge: integer("exercise_knowledge"),
+  selfDiscipline: integer("self_discipline"),
+  consistencyHistory: integer("consistency_history"),
+  whyNow: text("why_now"),
+  customGoal: text("custom_goal"),
+  weightTimeline: text("weight_timeline"),
+  createdAt: text("created_at").default("CURRENT_TIMESTAMP"),
+  updatedAt: text("updated_at").default("CURRENT_TIMESTAMP"),
+});
+
+export const userConditions = sqliteTable("user_conditions", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: integer("user_id").notNull(),
+  conditionName: text("condition_name").notNull(),
+  isChronic: integer("is_chronic", { mode: "boolean" }).default(true),
+  createdAt: text("created_at").default("CURRENT_TIMESTAMP"),
+});
+
+export const userPainAreas = sqliteTable("user_pain_areas", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: integer("user_id").notNull(),
+  areaName: text("area_name").notNull(),
+  autoSuggested: integer("auto_suggested", { mode: "boolean" }).default(false),
+});
+
+export const userMedications = sqliteTable("user_medications", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: integer("user_id").notNull(),
+  medicationName: text("medication_name").notNull(),
+  createdAt: text("created_at").default("CURRENT_TIMESTAMP"),
+});
+
+export const userDietaryPrefs = sqliteTable("user_dietary_prefs", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: integer("user_id").notNull(),
+  preferenceName: text("preference_name").notNull(),
+});
+
+export const userActivities = sqliteTable("user_activities", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: integer("user_id").notNull(),
+  activityName: text("activity_name").notNull(),
+});
+
+export const userGoals = sqliteTable("user_goals", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: integer("user_id").notNull(),
+  goalType: text("goal_type").notNull(),
+  customDescription: text("custom_description"),
+  targetValue: text("target_value"),
+  targetTimeline: text("target_timeline"),
+  createdAt: text("created_at").default("CURRENT_TIMESTAMP"),
+});
+
+export const milestones = sqliteTable("milestones", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: integer("user_id").notNull(),
+  goalId: integer("goal_id"),
+  title: text("title").notNull(),
+  target: text("target"),
+  timeframe: text("timeframe"),
+  status: text("status").default("planned"),
+  movedCount: integer("moved_count").default(0),
+  createdAt: text("created_at").default("CURRENT_TIMESTAMP"),
+});
+
+export const milestoneSteps = sqliteTable("milestone_steps", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  milestoneId: integer("milestone_id").notNull(),
+  weekNumber: integer("week_number").notNull(),
+  description: text("description").notNull(),
+  status: text("status").default("pending"),
+});
+
+// ==================== PHASE 2: CHECK-IN TABLES ====================
+
+export const checkIns = sqliteTable("check_ins", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: integer("user_id").notNull(),
+  date: text("date").notNull(), // ISO date string YYYY-MM-DD
+  timeOfDay: text("time_of_day"), // "morning" | "afternoon" | "evening" | "night"
+  energy: integer("energy"), // 1-10
+  mood: integer("mood"), // 1-10
+  stress: integer("stress"), // 1-10
+  sleepQuality: integer("sleep_quality"), // 1-10
+  weight: integer("weight"), // in kg (stored as integer * 10 for decimal precision)
+  painLevel: integer("pain_level"), // 1-10
+  skinRating: integer("skin_rating"), // 1-10
+  painNotes: text("pain_notes"),
+  helpRequest: text("help_request"),
+  exerciseTypes: text("exercise_types"), // JSON array of strings
+  exerciseDuration: integer("exercise_duration"), // minutes
+  traveling: integer("traveling", { mode: "boolean" }).default(false),
+  plans: text("plans"),
+  notes: text("notes"),
+  totalCalories: integer("total_calories"),
+  totalProtein: integer("total_protein"),
+  totalCarbs: integer("total_carbs"),
+  totalFat: integer("total_fat"),
+  totalWaterMl: integer("total_water_ml"),
+  insightsJson: text("insights_json"), // JSON array of generated insights
+  createdAt: text("created_at").default("CURRENT_TIMESTAMP"),
+});
+
+export const foodLogs = sqliteTable("food_logs", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  checkInId: integer("check_in_id").notNull(),
+  userId: integer("user_id").notNull(),
+  foodName: text("food_name").notNull(),
+  mealType: text("meal_type").notNull(), // "breakfast" | "lunch" | "snack" | "dinner"
+  quantity: text("quantity").notNull(), // stored as string to handle 0.5 etc
+  unit: text("unit").notNull(),
+  source: text("source").default("Homemade"), // Homemade | Restaurant | Packaged | Street Food | Canteen
+  calories: integer("calories"),
+  protein: integer("protein"), // stored as value * 10 for decimal precision
+  carbs: integer("carbs"),
+  fat: integer("fat"),
+});
+
+export const waterLogs = sqliteTable("water_logs", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  checkInId: integer("check_in_id").notNull(),
+  userId: integer("user_id").notNull(),
+  label: text("label").notNull(), // "Glass (250ml)", "Bottle (500ml)", "Custom", etc.
+  amountMl: integer("amount_ml").notNull(),
+  quantity: integer("quantity").default(1),
+});
+
+// Zod schemas for validation
+export const insertUserSchema = createInsertSchema(users).pick({
+  email: true,
+  passwordHash: true,
+});
+
+export const signupSchema = z.object({
+  email: z.string().email("Invalid email address"),
+  password: z.string().min(8, "Password must be at least 8 characters"),
+});
+
+export const loginSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(1),
+});
+
+export type InsertUser = z.infer<typeof insertUserSchema>;
+export type User = typeof users.$inferSelect;
+export type Profile = typeof profiles.$inferSelect;
+export type UserCondition = typeof userConditions.$inferSelect;
+export type UserPainArea = typeof userPainAreas.$inferSelect;
+export type UserMedication = typeof userMedications.$inferSelect;
+export type UserDietaryPref = typeof userDietaryPrefs.$inferSelect;
+export type UserActivity = typeof userActivities.$inferSelect;
+export type UserGoal = typeof userGoals.$inferSelect;
+export type Milestone = typeof milestones.$inferSelect;
+export type MilestoneStep = typeof milestoneSteps.$inferSelect;
+
+// Phase 2 types
+export const insertCheckInSchema = createInsertSchema(checkIns).omit({ id: true, createdAt: true });
+export type CheckIn = typeof checkIns.$inferSelect;
+export type InsertCheckIn = z.infer<typeof insertCheckInSchema>;
+export type FoodLog = typeof foodLogs.$inferSelect;
+export type WaterLog = typeof waterLogs.$inferSelect;

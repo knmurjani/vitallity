@@ -1,0 +1,171 @@
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Playfair+Display:wght@400;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-sans: 'Outfit', sans-serif;
+  --font-display: 'Playfair Display', serif;
+
+  --background: 43 33% 94%;
+  --foreground: 43 10% 10%;
+
+  --card: 0 0% 100%;
+  --card-foreground: 43 10% 10%;
+  --card-border: 40 13% 88%;
+
+  --popover: 0 0% 100%;
+  --popover-foreground: 43 10% 10%;
+  --popover-border: 40 13% 88%;
+
+  --primary: 148 37% 27%;
+  --primary-foreground: 0 0% 100%;
+  --primary-light: 148 35% 35%;
+  --primary-faded: 148 21% 92%;
+  --primary-deep: 148 37% 22%;
+
+  --secondary: 40 13% 88%;
+  --secondary-foreground: 43 10% 10%;
+
+  --muted: 43 10% 90%;
+  --muted-foreground: 43 5% 58%;
+
+  --accent: 22 43% 51%;
+  --accent-foreground: 0 0% 100%;
+  --accent-faded: 27 62% 93%;
+
+  --destructive: 351 44% 51%;
+  --destructive-foreground: 0 0% 100%;
+
+  --border: 40 13% 88%;
+  --border-light: 40 20% 92%;
+  --input: 40 13% 88%;
+  --ring: 148 37% 27%;
+
+  --slate: 200 25% 39%;
+  --slate-foreground: 0 0% 100%;
+  --slate-faded: 200 25% 93%;
+
+  --rose: 351 44% 51%;
+  --rose-foreground: 0 0% 100%;
+  --rose-faded: 351 44% 93%;
+
+  --gold: 43 49% 44%;
+  --gold-foreground: 0 0% 100%;
+  --gold-faded: 43 49% 93%;
+
+  --violet: 250 29% 50%;
+  --violet-foreground: 0 0% 100%;
+  --violet-faded: 250 29% 95%;
+
+  --text-ink: 43 10% 10%;
+  --text-mid: 43 5% 28%;
+  --text-light: 43 5% 58%;
+  --text-faint: 43 5% 76%;
+
+  --radius: 0.875rem;
+
+  --shadow-card: 0 1px 3px rgba(0,0,0,0.04), 0 4px 12px rgba(0,0,0,0.03);
+}
+
+.dark {
+  --background: 43 10% 8%;
+  --foreground: 43 10% 95%;
+  --card: 43 10% 11%;
+  --card-foreground: 43 10% 95%;
+  --card-border: 43 10% 18%;
+  --popover: 43 10% 11%;
+  --popover-foreground: 43 10% 95%;
+  --popover-border: 43 10% 18%;
+  --primary: 148 37% 35%;
+  --primary-foreground: 0 0% 100%;
+  --primary-light: 148 35% 42%;
+  --primary-faded: 148 21% 15%;
+  --secondary: 43 10% 18%;
+  --secondary-foreground: 43 10% 95%;
+  --muted: 43 10% 16%;
+  --muted-foreground: 43 5% 58%;
+  --accent: 22 43% 51%;
+  --accent-foreground: 0 0% 100%;
+  --accent-faded: 22 43% 18%;
+  --destructive: 351 44% 51%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 43 10% 18%;
+  --border-light: 43 10% 15%;
+  --input: 43 10% 18%;
+  --ring: 148 37% 35%;
+  --slate: 200 25% 50%;
+  --slate-faded: 200 25% 15%;
+  --rose: 351 44% 55%;
+  --rose-faded: 351 44% 15%;
+  --gold: 43 49% 50%;
+  --gold-faded: 43 49% 15%;
+  --violet: 250 29% 55%;
+  --violet-faded: 250 29% 15%;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply font-sans antialiased bg-background text-foreground;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3 {
+    font-family: var(--font-display);
+  }
+}
+
+@layer components {
+  .vitallity-input {
+    @apply w-full rounded-[14px] border-[1.5px] border-border bg-background px-4 py-[13px] text-sm outline-none transition-colors;
+    font-family: var(--font-sans);
+  }
+  .vitallity-input:focus {
+    @apply border-primary;
+  }
+  .vitallity-input::placeholder {
+    @apply text-muted-foreground;
+  }
+
+  .vitallity-label {
+    @apply text-[11px] uppercase tracking-[0.9px] text-muted-foreground font-medium mb-2 block;
+  }
+
+  .vitallity-card {
+    @apply bg-card rounded-[14px] border border-border p-5;
+    box-shadow: var(--shadow-card);
+  }
+
+  .vitallity-btn-primary {
+    @apply bg-primary text-primary-foreground rounded-[100px] px-7 py-[13px] font-semibold text-sm tracking-[0.3px] transition-all hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .vitallity-btn-secondary {
+    @apply bg-transparent text-primary border-[1.5px] border-primary rounded-[100px] px-7 py-[13px] font-semibold text-sm tracking-[0.3px] transition-all hover:bg-primary/5;
+  }
+
+  .vitallity-btn-ghost {
+    @apply bg-transparent text-muted-foreground border-[1.5px] border-border rounded-[100px] px-7 py-[13px] font-semibold text-sm tracking-[0.3px] transition-all hover:bg-muted/50;
+  }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--border));
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground));
+}
