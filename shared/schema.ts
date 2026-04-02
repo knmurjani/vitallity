@@ -160,6 +160,73 @@ export const waterLogs = sqliteTable("water_logs", {
   quantity: integer("quantity").default(1),
 });
 
+// ==================== PHASE 3: CHAT & WEEKLY REVIEW ====================
+
+export const chatMessages = sqliteTable("chat_messages", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: integer("user_id").notNull(),
+  date: text("date").notNull(), // ISO date YYYY-MM-DD (each day = new thread)
+  role: text("role").notNull(), // "user" | "assistant"
+  content: text("content").notNull(),
+  metadata: text("metadata"), // JSON: food_log_data, entry_point context, etc.
+  createdAt: text("created_at").default("CURRENT_TIMESTAMP"),
+});
+
+export const weeklyReviews = sqliteTable("weekly_reviews", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: integer("user_id").notNull(),
+  weekStartDate: text("week_start_date").notNull(),
+  weekEndDate: text("week_end_date").notNull(),
+  summaryJson: text("summary_json").notNull(), // Full review JSON from Opus
+  createdAt: text("created_at").default("CURRENT_TIMESTAMP"),
+});
+
+// ==================== PHASE 4: MILESTONES, CALIBRATION & NOTIFICATIONS ====================
+
+export const milestoneHistory = sqliteTable("milestone_history", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  milestoneId: integer("milestone_id").notNull(),
+  userId: integer("user_id").notNull(),
+  eventType: text("event_type").notNull(), // "created" | "adjusted" | "paused" | "resumed" | "completed" | "step_done" | "step_skipped"
+  oldTarget: text("old_target"),
+  newTarget: text("new_target"),
+  oldTimeframe: text("old_timeframe"),
+  newTimeframe: text("new_timeframe"),
+  reasonCategory: text("reason_category"),
+  reasonText: text("reason_text"),
+  stepId: integer("step_id"),
+  metadata: text("metadata"),
+  createdAt: text("created_at").default("CURRENT_TIMESTAMP"),
+});
+
+export const calibrationSnapshots = sqliteTable("calibration_snapshots", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: integer("user_id").notNull(),
+  date: text("date").notNull(),
+  foodLoggingPct: integer("food_logging_pct"),
+  exerciseAdherencePct: integer("exercise_adherence_pct"),
+  checkinConsistencyPct: integer("checkin_consistency_pct"),
+  calorieAccuracyPct: integer("calorie_accuracy_pct"),
+  gapsJson: text("gaps_json"),
+  createdAt: text("created_at").default("CURRENT_TIMESTAMP"),
+});
+
+export const notificationPrefs = sqliteTable("notification_prefs", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: integer("user_id").notNull(),
+  morningReminder: integer("morning_reminder", { mode: "boolean" }).default(true),
+  morningTime: text("morning_time").default("08:00"),
+  lunchReminder: integer("lunch_reminder", { mode: "boolean" }).default(true),
+  lunchTime: text("lunch_time").default("12:30"),
+  waterReminder: integer("water_reminder", { mode: "boolean" }).default(true),
+  waterTime: text("water_time").default("15:00"),
+  eveningReminder: integer("evening_reminder", { mode: "boolean" }).default(true),
+  eveningTime: text("evening_time").default("18:00"),
+  medicationReminder: integer("medication_reminder", { mode: "boolean" }).default(false),
+  medicationTime: text("medication_time"),
+  maxPerDay: integer("max_per_day").default(3),
+});
+
 // Zod schemas for validation
 export const insertUserSchema = createInsertSchema(users).pick({
   email: true,
@@ -194,3 +261,12 @@ export type CheckIn = typeof checkIns.$inferSelect;
 export type InsertCheckIn = z.infer<typeof insertCheckInSchema>;
 export type FoodLog = typeof foodLogs.$inferSelect;
 export type WaterLog = typeof waterLogs.$inferSelect;
+
+// Phase 3 types
+export type ChatMessage = typeof chatMessages.$inferSelect;
+export type WeeklyReview = typeof weeklyReviews.$inferSelect;
+
+// Phase 4 types
+export type MilestoneHistoryEntry = typeof milestoneHistory.$inferSelect;
+export type CalibrationSnapshot = typeof calibrationSnapshots.$inferSelect;
+export type NotificationPref = typeof notificationPrefs.$inferSelect;

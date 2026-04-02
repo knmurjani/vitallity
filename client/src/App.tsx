@@ -11,6 +11,7 @@ import Onboarding from "@/pages/onboarding";
 import Dashboard from "@/pages/dashboard";
 import CheckIn from "@/pages/checkin";
 import Settings from "@/pages/settings";
+import MilestoneDetail from "@/pages/milestone-detail";
 import NotFound from "@/pages/not-found";
 
 function AppRouter() {
@@ -55,6 +56,7 @@ function AppRouter() {
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/checkin" component={CheckIn} />
       <Route path="/settings" component={Settings} />
+      <Route path="/milestone/:id" component={MilestoneDetail} />
       <Route>
         <Redirect to="/" />
       </Route>

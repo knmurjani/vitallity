@@ -70,6 +70,12 @@ interface InsightItem {
   color: "rose" | "gold" | "terra" | "slate" | "forest";
 }
 
+interface AiInsight {
+  text: string;
+  priority: "high" | "medium" | "low";
+  category: string;
+}
+
 // ==================== HELPERS ====================
 function getTimeOfDay(): string {
   const h = new Date().getHours();
@@ -220,6 +226,12 @@ export default function CheckIn() {
   // Dashboard data for context
   const [dashData, setDashData] = useState<any>(null);
 
+  // Phase E: AI insights state
+  const [aiInsights, setAiInsights] = useState<AiInsight[] | null>(null);
+  const [aiMotivation, setAiMotivation] = useState<string | null>(null);
+  const [insightsSource, setInsightsSource] = useState<"ai" | "rules" | null>(null);
+  const [insightsLoading, setInsightsLoading] = useState(false);
+
   // Initialize check-in
   useEffect(() => {
     authFetch("POST", "/api/checkin")
@@ -285,10 +297,32 @@ export default function CheckIn() {
     [checkIn, energy, mood, stress, sleepQuality, weightInput, painLevel, skinRating, painNotes, helpRequest, exerciseTypes, exerciseDuration, traveling, plans, notes, authFetch]
   );
 
+  const fetchAiInsights = useCallback(async () => {
+    setInsightsLoading(true);
+    try {
+      const res = await authFetch("POST", "/api/ai/insights");
+      const data = await res.json();
+      setAiInsights(data.insights || []);
+      setAiMotivation(data.motivation || null);
+      setInsightsSource(data.source || "ai");
+    } catch {
+      // API call itself failed — use client-side rule-based fallback
+      setAiInsights(null);
+      setInsightsSource("rules");
+    } finally {
+      setInsightsLoading(false);
+    }
+  }, [authFetch]);
+
   const goNext = useCallback(() => {
     savePhaseData(phase);
-    setPhase((p) => Math.min(p + 1, 4));
-  }, [phase, savePhaseData]);
+    const next = Math.min(phase + 1, 4);
+    setPhase(next);
+    // Trigger AI insights when entering Phase E
+    if (next === 4) {
+      fetchAiInsights();
+    }
+  }, [phase, savePhaseData, fetchAiInsights]);
 
   const goBack = useCallback(() => {
     if (phase === 0) {
@@ -527,7 +561,7 @@ export default function CheckIn() {
         totalCarbs: Math.round(foodTotals.carbs),
         totalFat: Math.round(foodTotals.fat),
         totalWaterMl: waterTotal,
-        insightsJson: JSON.stringify(insights),
+        insightsJson: JSON.stringify(aiInsights || insights),
       });
       setLocation("/dashboard");
     } catch {} finally {
@@ -1041,29 +1075,85 @@ export default function CheckIn() {
             </div>
             <p className="text-sm text-text-mid mb-6">Based on today's data</p>
 
-            {/* Insight cards */}
-            <div className="space-y-3 mb-6">
-              {insights.map((insight, idx) => (
-                <div
-                  key={idx}
-                  className={`vitallity-card p-4 border-l-4 ${insightBorderColor(insight.color)}`}
-                  data-testid={`insight-${idx}`}
-                >
-                  <p className="text-sm text-foreground">{insight.text}</p>
+            {/* Loading skeleton */}
+            {insightsLoading && (
+              <div className="space-y-3 mb-6" data-testid="insights-loading">
+                <div className="vitallity-card p-4 border-l-4 border-l-muted animate-pulse">
+                  <div className="h-3 bg-muted rounded w-4/5 mb-2" />
+                  <div className="h-3 bg-muted rounded w-3/5" />
                 </div>
-              ))}
-            </div>
+                <div className="vitallity-card p-4 border-l-4 border-l-muted animate-pulse">
+                  <div className="h-3 bg-muted rounded w-3/4 mb-2" />
+                  <div className="h-3 bg-muted rounded w-2/3" />
+                </div>
+                <div className="vitallity-card p-4 border-l-4 border-l-muted animate-pulse">
+                  <div className="h-3 bg-muted rounded w-5/6" />
+                </div>
+                <p className="text-center text-sm text-text-mid animate-pulse">Analyzing your day...</p>
+              </div>
+            )}
+
+            {/* AI-powered insights */}
+            {!insightsLoading && aiInsights && aiInsights.length > 0 && (
+              <div className="space-y-3 mb-6">
+                {aiInsights.map((insight, idx) => (
+                  <div
+                    key={idx}
+                    className={`vitallity-card p-4 border-l-4 ${
+                      insight.priority === "high"
+                        ? "border-l-[hsl(var(--rose))]"
+                        : insight.priority === "medium"
+                          ? "border-l-[hsl(var(--gold))]"
+                          : "border-l-[hsl(var(--slate))]"
+                    }`}
+                    data-testid={`insight-${idx}`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-sm text-foreground flex-1">{insight.text}</p>
+                      <span className={`text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded ${
+                        insight.priority === "high"
+                          ? "bg-[hsl(var(--rose))]/10 text-[hsl(var(--rose))]"
+                          : insight.priority === "medium"
+                            ? "bg-[hsl(var(--gold))]/10 text-[hsl(var(--gold))]"
+                            : "bg-[hsl(var(--slate))]/10 text-[hsl(var(--slate))]"
+                      }`}>
+                        {insight.category}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+                {insightsSource === "rules" && (
+                  <p className="text-xs text-text-mid text-center">Quick insights based on your data</p>
+                )}
+              </div>
+            )}
+
+            {/* Fallback: rule-based insights (when AI fails completely) */}
+            {!insightsLoading && !aiInsights && (
+              <div className="space-y-3 mb-6">
+                {insights.map((insight, idx) => (
+                  <div
+                    key={idx}
+                    className={`vitallity-card p-4 border-l-4 ${insightBorderColor(insight.color)}`}
+                    data-testid={`insight-${idx}`}
+                  >
+                    <p className="text-sm text-foreground">{insight.text}</p>
+                  </div>
+                ))}
+                <p className="text-xs text-text-mid text-center">Quick insights based on your data</p>
+              </div>
+            )}
 
             {/* Motivation card */}
             <div className="bg-gradient-to-br from-[#2C5E3F] to-[#3A7A52] rounded-2xl p-6 mb-6">
               <p className="text-white font-display text-lg italic leading-relaxed">
-                "{motivationText}"
+                "{aiMotivation || motivationText}"
               </p>
             </div>
 
             <button
               onClick={saveCheckIn}
-              disabled={saving}
+              disabled={saving || insightsLoading}
               className="vitallity-btn-primary w-full"
               data-testid="save-checkin"
             >

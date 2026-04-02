@@ -12,6 +12,11 @@ import {
   type CheckIn,
   type FoodLog,
   type WaterLog,
+  type ChatMessage,
+  type WeeklyReview,
+  type MilestoneHistoryEntry,
+  type CalibrationSnapshot,
+  type NotificationPref,
   users,
   profiles,
   userConditions,
@@ -25,10 +30,15 @@ import {
   checkIns,
   foodLogs,
   waterLogs,
+  chatMessages,
+  weeklyReviews,
+  milestoneHistory,
+  calibrationSnapshots,
+  notificationPrefs,
 } from "@shared/schema";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import Database from "better-sqlite3";
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, desc, between, asc } from "drizzle-orm";
 
 const sqlite = new Database("data.db");
 sqlite.pragma("journal_mode = WAL");
@@ -99,6 +109,56 @@ export interface IStorage {
 
   // Dashboard data
   getDashboardData(userId: number): any;
+
+  // Chat messages
+  addChatMessage(userId: number, date: string, role: string, content: string, metadata?: string): ChatMessage;
+  getChatMessages(userId: number, date: string): ChatMessage[];
+  getRecentChatHistory(userId: number, limit?: number): ChatMessage[];
+
+  // Weekly reviews
+  saveWeeklyReview(userId: number, weekStart: string, weekEnd: string, summaryJson: string): WeeklyReview;
+  getLatestWeeklyReview(userId: number): WeeklyReview | undefined;
+
+  // Enhanced queries for AI context
+  getCheckInsForDateRange(userId: number, startDate: string, endDate: string): CheckIn[];
+  getFoodLogsForCheckIn(checkInId: number): FoodLog[];
+  getWaterLogsForCheckIn(checkInId: number): WaterLog[];
+
+  // Milestone status update (for illness mode)
+  updateMilestoneStatus(id: number, status: string): void;
+
+  // Phase 4: Milestone history
+  addMilestoneHistoryEntry(milestoneId: number, userId: number, eventType: string, data?: Partial<MilestoneHistoryEntry>): MilestoneHistoryEntry;
+  getMilestoneHistory(milestoneId: number): MilestoneHistoryEntry[];
+
+  // Phase 4: Milestone detail
+  getMilestoneById(id: number): (Milestone & { steps: MilestoneStep[]; history: MilestoneHistoryEntry[] }) | undefined;
+  updateMilestone(id: number, updates: Partial<Milestone>): void;
+  updateMilestoneStep(stepId: number, status: string): void;
+  addMilestoneStep(milestoneId: number, weekNumber: number, description: string): MilestoneStep;
+  deleteMilestoneStep(stepId: number): void;
+  completeMilestone(milestoneId: number, userId: number): void;
+
+  // Phase 4: Calibration
+  saveCalibrationSnapshot(userId: number, data: Partial<CalibrationSnapshot>): CalibrationSnapshot;
+  getLatestCalibration(userId: number): CalibrationSnapshot | undefined;
+  getCalibrationHistory(userId: number, limit?: number): CalibrationSnapshot[];
+
+  // Phase 4: Profile editing
+  updateProfile(userId: number, updates: Partial<Profile>): void;
+  addCondition(userId: number, name: string, isChronic: boolean): UserCondition;
+  removeCondition(conditionId: number): void;
+  addMedication(userId: number, name: string): UserMedication;
+  removeMedication(medicationId: number): void;
+  addGoal(userId: number, goalType: string, customDesc?: string, targetValue?: string, targetTimeline?: string): UserGoal;
+  removeGoal(goalId: number): void;
+
+  // Phase 4: Notification prefs
+  getNotificationPrefs(userId: number): NotificationPref | undefined;
+  saveNotificationPrefs(userId: number, prefs: Partial<NotificationPref>): NotificationPref;
+
+  // Phase 4: Data export
+  getFullExportData(userId: number): any;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -348,6 +408,235 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
+  // ==================== PHASE 3: CHAT & WEEKLY REVIEW ====================
+
+  addChatMessage(userId: number, date: string, role: string, content: string, metadata?: string): ChatMessage {
+    return db.insert(chatMessages).values({
+      userId,
+      date,
+      role,
+      content,
+      metadata: metadata || null,
+      createdAt: new Date().toISOString(),
+    }).returning().get();
+  }
+
+  getChatMessages(userId: number, date: string): ChatMessage[] {
+    return db.select().from(chatMessages)
+      .where(and(eq(chatMessages.userId, userId), eq(chatMessages.date, date)))
+      .orderBy(asc(chatMessages.createdAt))
+      .all();
+  }
+
+  getRecentChatHistory(userId: number, limit: number = 20): ChatMessage[] {
+    return db.select().from(chatMessages)
+      .where(eq(chatMessages.userId, userId))
+      .orderBy(desc(chatMessages.createdAt))
+      .limit(limit)
+      .all();
+  }
+
+  saveWeeklyReview(userId: number, weekStart: string, weekEnd: string, summaryJson: string): WeeklyReview {
+    return db.insert(weeklyReviews).values({
+      userId,
+      weekStartDate: weekStart,
+      weekEndDate: weekEnd,
+      summaryJson,
+      createdAt: new Date().toISOString(),
+    }).returning().get();
+  }
+
+  getLatestWeeklyReview(userId: number): WeeklyReview | undefined {
+    return db.select().from(weeklyReviews)
+      .where(eq(weeklyReviews.userId, userId))
+      .orderBy(desc(weeklyReviews.createdAt))
+      .limit(1)
+      .get();
+  }
+
+  getCheckInsForDateRange(userId: number, startDate: string, endDate: string): CheckIn[] {
+    return db.select().from(checkIns)
+      .where(and(
+        eq(checkIns.userId, userId),
+        between(checkIns.date, startDate, endDate)
+      ))
+      .orderBy(asc(checkIns.date))
+      .all();
+  }
+
+  getFoodLogsForCheckIn(checkInId: number): FoodLog[] {
+    return db.select().from(foodLogs).where(eq(foodLogs.checkInId, checkInId)).all();
+  }
+
+  getWaterLogsForCheckIn(checkInId: number): WaterLog[] {
+    return db.select().from(waterLogs).where(eq(waterLogs.checkInId, checkInId)).all();
+  }
+
+  updateMilestoneStatus(id: number, status: string): void {
+    db.update(milestones).set({ status }).where(eq(milestones.id, id)).run();
+  }
+
+  // ==================== PHASE 4: MILESTONE HISTORY ====================
+
+  addMilestoneHistoryEntry(milestoneId: number, userId: number, eventType: string, data?: Partial<MilestoneHistoryEntry>): MilestoneHistoryEntry {
+    return db.insert(milestoneHistory).values({
+      milestoneId,
+      userId,
+      eventType,
+      ...data,
+      createdAt: new Date().toISOString(),
+    }).returning().get();
+  }
+
+  getMilestoneHistory(milestoneId: number): MilestoneHistoryEntry[] {
+    return db.select().from(milestoneHistory)
+      .where(eq(milestoneHistory.milestoneId, milestoneId))
+      .orderBy(desc(milestoneHistory.createdAt))
+      .all();
+  }
+
+  getMilestoneById(id: number): (Milestone & { steps: MilestoneStep[]; history: MilestoneHistoryEntry[] }) | undefined {
+    const m = db.select().from(milestones).where(eq(milestones.id, id)).get();
+    if (!m) return undefined;
+    const steps = db.select().from(milestoneSteps).where(eq(milestoneSteps.milestoneId, id)).all();
+    const history = this.getMilestoneHistory(id);
+    return { ...m, steps, history };
+  }
+
+  updateMilestone(id: number, updates: Partial<Milestone>): void {
+    db.update(milestones).set(updates).where(eq(milestones.id, id)).run();
+  }
+
+  updateMilestoneStep(stepId: number, status: string): void {
+    db.update(milestoneSteps).set({ status }).where(eq(milestoneSteps.id, stepId)).run();
+  }
+
+  addMilestoneStep(milestoneId: number, weekNumber: number, description: string): MilestoneStep {
+    return db.insert(milestoneSteps).values({ milestoneId, weekNumber, description }).returning().get();
+  }
+
+  deleteMilestoneStep(stepId: number): void {
+    db.delete(milestoneSteps).where(eq(milestoneSteps.id, stepId)).run();
+  }
+
+  completeMilestone(milestoneId: number, userId: number): void {
+    db.update(milestones).set({ status: "completed" }).where(eq(milestones.id, milestoneId)).run();
+    this.addMilestoneHistoryEntry(milestoneId, userId, "completed");
+  }
+
+  // ==================== PHASE 4: CALIBRATION ====================
+
+  saveCalibrationSnapshot(userId: number, data: Partial<CalibrationSnapshot>): CalibrationSnapshot {
+    return db.insert(calibrationSnapshots).values({
+      userId,
+      date: new Date().toISOString().split("T")[0],
+      ...data,
+      createdAt: new Date().toISOString(),
+    }).returning().get();
+  }
+
+  getLatestCalibration(userId: number): CalibrationSnapshot | undefined {
+    return db.select().from(calibrationSnapshots)
+      .where(eq(calibrationSnapshots.userId, userId))
+      .orderBy(desc(calibrationSnapshots.createdAt))
+      .limit(1)
+      .get();
+  }
+
+  getCalibrationHistory(userId: number, limit: number = 10): CalibrationSnapshot[] {
+    return db.select().from(calibrationSnapshots)
+      .where(eq(calibrationSnapshots.userId, userId))
+      .orderBy(desc(calibrationSnapshots.createdAt))
+      .limit(limit)
+      .all();
+  }
+
+  // ==================== PHASE 4: PROFILE EDITING ====================
+
+  updateProfile(userId: number, updates: Partial<Profile>): void {
+    db.update(profiles).set({ ...updates, updatedAt: new Date().toISOString() }).where(eq(profiles.userId, userId)).run();
+  }
+
+  addCondition(userId: number, name: string, isChronic: boolean): UserCondition {
+    return db.insert(userConditions).values({ userId, conditionName: name, isChronic }).returning().get();
+  }
+
+  removeCondition(conditionId: number): void {
+    db.delete(userConditions).where(eq(userConditions.id, conditionId)).run();
+  }
+
+  addMedication(userId: number, name: string): UserMedication {
+    return db.insert(userMedications).values({ userId, medicationName: name }).returning().get();
+  }
+
+  removeMedication(medicationId: number): void {
+    db.delete(userMedications).where(eq(userMedications.id, medicationId)).run();
+  }
+
+  addGoal(userId: number, goalType: string, customDesc?: string, targetValue?: string, targetTimeline?: string): UserGoal {
+    return db.insert(userGoals).values({ userId, goalType, customDescription: customDesc, targetValue, targetTimeline }).returning().get();
+  }
+
+  removeGoal(goalId: number): void {
+    db.delete(userGoals).where(eq(userGoals.id, goalId)).run();
+  }
+
+  // ==================== PHASE 4: NOTIFICATION PREFS ====================
+
+  getNotificationPrefs(userId: number): NotificationPref | undefined {
+    return db.select().from(notificationPrefs).where(eq(notificationPrefs.userId, userId)).get();
+  }
+
+  saveNotificationPrefs(userId: number, prefs: Partial<NotificationPref>): NotificationPref {
+    const existing = db.select().from(notificationPrefs).where(eq(notificationPrefs.userId, userId)).get();
+    if (existing) {
+      db.update(notificationPrefs).set(prefs).where(eq(notificationPrefs.userId, userId)).run();
+      return db.select().from(notificationPrefs).where(eq(notificationPrefs.userId, userId)).get()!;
+    }
+    return db.insert(notificationPrefs).values({ userId, ...prefs }).returning().get();
+  }
+
+  // ==================== PHASE 4: DATA EXPORT ====================
+
+  getFullExportData(userId: number): any {
+    const user = this.getUserById(userId);
+    const profile = this.getProfile(userId);
+    const conditions = this.getConditions(userId);
+    const painAreas = this.getPainAreas(userId);
+    const medications = this.getMedications(userId);
+    const dietaryPrefs = this.getDietaryPrefs(userId);
+    const activities = this.getActivities(userId);
+    const goals = this.getGoals(userId);
+    const allMilestones = this.getMilestones(userId);
+    const allCheckIns = db.select().from(checkIns).where(eq(checkIns.userId, userId)).orderBy(desc(checkIns.date)).all();
+    const allFoodLogs = allCheckIns.flatMap(ci => this.getFoodLogsForCheckIn(ci.id));
+    const allWaterLogs = allCheckIns.flatMap(ci => this.getWaterLogsForCheckIn(ci.id));
+    const chatMsgs = this.getRecentChatHistory(userId, 1000);
+    const reviews = db.select().from(weeklyReviews).where(eq(weeklyReviews.userId, userId)).all();
+    const calibrations = this.getCalibrationHistory(userId, 100);
+    const notifPrefs = this.getNotificationPrefs(userId);
+
+    return {
+      exportedAt: new Date().toISOString(),
+      user: user ? { id: user.id, email: user.email, createdAt: user.createdAt } : null,
+      profile,
+      conditions,
+      painAreas,
+      medications,
+      dietaryPrefs,
+      activities,
+      goals,
+      milestones: allMilestones,
+      checkIns: allCheckIns,
+      foodLogs: allFoodLogs,
+      waterLogs: allWaterLogs,
+      chatMessages: chatMsgs,
+      weeklyReviews: reviews,
+      calibrationSnapshots: calibrations,
+      notificationPrefs: notifPrefs,
+    };
+  }
+
   // ==================== SETTINGS / RESET ====================
 
   resetAllData(userId: number): void {
@@ -359,12 +648,21 @@ export class DatabaseStorage implements IStorage {
     }
     db.delete(checkIns).where(eq(checkIns.userId, userId)).run();
 
-    // Delete milestones and steps
+    // Delete chat messages and weekly reviews
+    db.delete(chatMessages).where(eq(chatMessages.userId, userId)).run();
+    db.delete(weeklyReviews).where(eq(weeklyReviews.userId, userId)).run();
+
+    // Delete milestones, steps, and history
     const existingMilestones = db.select().from(milestones).where(eq(milestones.userId, userId)).all();
     for (const m of existingMilestones) {
       db.delete(milestoneSteps).where(eq(milestoneSteps.milestoneId, m.id)).run();
+      db.delete(milestoneHistory).where(eq(milestoneHistory.milestoneId, m.id)).run();
     }
     db.delete(milestones).where(eq(milestones.userId, userId)).run();
+
+    // Delete calibration snapshots and notification prefs
+    db.delete(calibrationSnapshots).where(eq(calibrationSnapshots.userId, userId)).run();
+    db.delete(notificationPrefs).where(eq(notificationPrefs.userId, userId)).run();
 
     // Delete all user data
     db.delete(userGoals).where(eq(userGoals.userId, userId)).run();

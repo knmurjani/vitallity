@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useAuth, useAuthFetch } from "@/hooks/use-auth";
 import { useLocation } from "wouter";
 import {
@@ -6,12 +6,18 @@ import {
   ClipboardList,
   Flag,
   Zap,
-  Heart,
-  Brain,
   Check,
   AlertTriangle,
   MoveRight,
+  MessageCircle,
+  ChevronDown,
+  ChevronUp,
+  ArrowUp,
+  Pause,
+  CheckCircle,
+  BarChart3,
 } from "lucide-react";
+import ChatSheet from "@/components/chat-sheet";
 
 interface DashboardData {
   profile: any;
@@ -21,6 +27,18 @@ interface DashboardData {
   conditions: any[];
   medications: any[];
   stats: { checkInCount: number; activeMilestones: number };
+}
+
+interface WeeklyReviewData {
+  summary?: string;
+  wins?: string[];
+  improvements?: string[];
+  nextWeekFocus?: string;
+}
+
+interface CalibrationData {
+  snapshot: any;
+  gaps: { type: string; message: string; statedScore: number; actualMetric: number }[];
 }
 
 function getGreeting(name?: string | null): string {
@@ -60,11 +78,29 @@ export default function Dashboard() {
   const authFetch = useAuthFetch();
   const [, setLocation] = useLocation();
   const [data, setData] = useState<DashboardData | null>(null);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [weeklyReview, setWeeklyReview] = useState<WeeklyReviewData | null>(null);
+  const [reviewExpanded, setReviewExpanded] = useState(false);
+  const [calibration, setCalibration] = useState<CalibrationData | null>(null);
 
   useEffect(() => {
     authFetch("GET", "/api/dashboard")
       .then((res) => res.json())
       .then(setData)
+      .catch(() => {});
+
+    authFetch("GET", "/api/ai/weekly-review/latest")
+      .then((res) => res.json())
+      .then((d) => {
+        if (d.review?.data) setWeeklyReview(d.review.data);
+      })
+      .catch(() => {});
+
+    authFetch("GET", "/api/calibration")
+      .then((res) => res.json())
+      .then((d) => {
+        if (d.gaps && d.gaps.length > 0) setCalibration(d);
+      })
       .catch(() => {});
   }, [authFetch]);
 
@@ -73,6 +109,11 @@ export default function Dashboard() {
   const dashMilestones = data?.milestones || [];
   const recentCheckIns = data?.recentCheckIns || [];
   const stats = data?.stats || { checkInCount: 0, activeMilestones: 0 };
+
+  const activeMilestones = dashMilestones.filter(
+    (m: any) => m.status === "planned" || m.status === "active" || m.status === "paused"
+  );
+  const completedMilestones = dashMilestones.filter((m: any) => m.status === "completed");
 
   const hasLoseWeightGoal = goals.some((g) => g.goalType === "Lose Weight");
   const currentWeight = profile?.weightKg;
@@ -108,6 +149,7 @@ export default function Dashboard() {
               onClick={() => setLocation("/settings")}
               className="w-10 h-10 rounded-full bg-white/15 flex items-center justify-center"
               data-testid="settings-btn"
+              aria-label="Settings"
             >
               <Settings className="w-5 h-5 text-white" />
             </button>
@@ -158,7 +200,7 @@ export default function Dashboard() {
       </div>
 
       {/* Body content */}
-      <div className="max-w-[560px] mx-auto px-5 py-6 space-y-6">
+      <div className="max-w-[560px] mx-auto px-5 py-6 space-y-6 pb-24">
         {/* Check-in CTA Card */}
         <button
           onClick={() => setLocation("/checkin")}
@@ -178,6 +220,79 @@ export default function Dashboard() {
           </div>
           <MoveRight className="w-5 h-5 text-[hsl(var(--accent))] flex-shrink-0" />
         </button>
+
+        {/* Calibration Insight Card */}
+        {calibration && calibration.gaps.length > 0 && (
+          <div className="bg-[hsl(var(--violet))]/5 border border-[hsl(var(--violet))]/15 rounded-2xl p-4" data-testid="calibration-card">
+            <div className="flex items-center gap-2 mb-2">
+              <BarChart3 className="w-4 h-4 text-[hsl(var(--violet))]" />
+              <p className="text-xs font-semibold text-[hsl(var(--violet))] uppercase tracking-wider">Journey Calibration</p>
+            </div>
+            <p className="text-sm text-foreground mb-3">{calibration.gaps[0].message}</p>
+            <button
+              onClick={() => setChatOpen(true)}
+              className="text-xs font-semibold text-[hsl(var(--violet))] flex items-center gap-1"
+              aria-label="Adjust my plan"
+            >
+              Adjust my plan <MoveRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
+        {/* Weekly Review Card */}
+        {weeklyReview && weeklyReview.summary && (
+          <div className="bg-gradient-to-br from-[#2C5E3F]/5 to-[#3A7A52]/10 rounded-2xl border border-primary/10 overflow-hidden" data-testid="weekly-review-card">
+            <button
+              onClick={() => setReviewExpanded(!reviewExpanded)}
+              className="w-full p-4 flex items-center gap-3 text-left"
+            >
+              <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+                <Flag className="w-4 h-4 text-primary" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-semibold text-primary uppercase tracking-wider">Weekly Review</p>
+                <p className="text-sm text-foreground mt-0.5 line-clamp-1">{weeklyReview.summary}</p>
+              </div>
+              {reviewExpanded ? (
+                <ChevronUp className="w-4 h-4 text-text-mid flex-shrink-0" />
+              ) : (
+                <ChevronDown className="w-4 h-4 text-text-mid flex-shrink-0" />
+              )}
+            </button>
+            {reviewExpanded && (
+              <div className="px-4 pb-4 space-y-3">
+                {weeklyReview.wins && weeklyReview.wins.length > 0 && (
+                  <div>
+                    <p className="text-xs font-semibold text-foreground mb-1.5">Wins</p>
+                    {weeklyReview.wins.map((w, i) => (
+                      <div key={i} className="flex items-start gap-2 mb-1">
+                        <Check className="w-3.5 h-3.5 text-primary mt-0.5 flex-shrink-0" />
+                        <p className="text-xs text-foreground">{w}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {weeklyReview.improvements && weeklyReview.improvements.length > 0 && (
+                  <div>
+                    <p className="text-xs font-semibold text-foreground mb-1.5">Areas to Improve</p>
+                    {weeklyReview.improvements.map((imp, i) => (
+                      <div key={i} className="flex items-start gap-2 mb-1">
+                        <ArrowUp className="w-3.5 h-3.5 text-[hsl(var(--accent))] mt-0.5 flex-shrink-0" />
+                        <p className="text-xs text-foreground">{imp}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {weeklyReview.nextWeekFocus && (
+                  <div className="bg-primary/5 rounded-lg px-3 py-2">
+                    <p className="text-xs font-semibold text-primary">Next Week's Focus</p>
+                    <p className="text-xs text-foreground mt-0.5">{weeklyReview.nextWeekFocus}</p>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Weight Progress (only for Lose Weight goal) */}
         {hasLoseWeightGoal && startWeight && targetWeight && (
@@ -207,7 +322,7 @@ export default function Dashboard() {
         )}
 
         {/* Active Milestones */}
-        {dashMilestones.length > 0 && (
+        {activeMilestones.length > 0 && (
           <div>
             <div className="flex items-center gap-2 mb-3">
               <Flag className="w-4 h-4 text-primary" />
@@ -216,40 +331,87 @@ export default function Dashboard() {
               </h2>
             </div>
             <div className="space-y-3">
-              {dashMilestones
-                .filter(
-                  (m: any) => m.status === "planned" || m.status === "active"
-                )
-                .map((m: any) => (
-                  <div key={m.id} className="vitallity-card p-4">
-                    <p className="font-semibold text-foreground text-sm mb-1">
+              {activeMilestones.map((m: any) => (
+                <button
+                  key={m.id}
+                  onClick={() => setLocation(`/milestone/${m.id}`)}
+                  className="w-full vitallity-card p-4 text-left"
+                  data-testid={`milestone-card-${m.id}`}
+                  aria-label={`View milestone: ${m.title}`}
+                >
+                  <div className="flex items-center gap-2 mb-1">
+                    <p className="font-semibold text-foreground text-sm flex-1">
                       {m.title}
                     </p>
-                    <p className="text-xs text-text-mid mb-2">
-                      Target: {m.target} &middot; {m.timeframe}
-                      {m.movedCount > 0 && (
-                        <span className="text-[hsl(var(--gold))] ml-2">
-                          Adjusted {m.movedCount}x
-                        </span>
-                      )}
-                    </p>
-                    {/* Weekly step progress */}
-                    {m.steps && m.steps.length > 0 && (
-                      <div className="flex gap-1">
-                        {m.steps.map((s: any) => (
-                          <div
-                            key={s.id}
-                            className={`h-1.5 flex-1 rounded-full ${
-                              s.status === "completed"
-                                ? "bg-primary"
-                                : "bg-muted"
-                            }`}
-                          />
-                        ))}
-                      </div>
+                    {m.status === "paused" && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[hsl(var(--gold))]/10 text-[hsl(var(--gold))]" data-testid="paused-badge">
+                        <Pause className="w-3 h-3" />
+                        Paused -- focus on recovery
+                      </span>
                     )}
                   </div>
-                ))}
+                  <p className="text-xs text-text-mid mb-2">
+                    Target: {m.target} &middot; {m.timeframe}
+                    {m.movedCount > 0 && (
+                      <span className="text-[hsl(var(--gold))] ml-2">
+                        Adjusted {m.movedCount}x
+                      </span>
+                    )}
+                  </p>
+                  {m.steps && m.steps.length > 0 && (
+                    <div className="flex gap-1">
+                      {m.steps.map((s: any) => (
+                        <div
+                          key={s.id}
+                          className={`h-1.5 flex-1 rounded-full ${
+                            s.status === "done"
+                              ? "bg-primary"
+                              : s.status === "skipped"
+                              ? "bg-[hsl(var(--gold))]/40"
+                              : "bg-muted"
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Completed Milestones */}
+        {completedMilestones.length > 0 && (
+          <div>
+            <div className="flex items-center gap-2 mb-3">
+              <CheckCircle className="w-4 h-4 text-primary" />
+              <h2 className="text-sm font-semibold text-foreground">
+                Completed ({completedMilestones.length})
+              </h2>
+            </div>
+            <div className="space-y-2">
+              {completedMilestones.map((m: any) => (
+                <button
+                  key={m.id}
+                  onClick={() => setLocation(`/milestone/${m.id}`)}
+                  className="w-full vitallity-card p-3 text-left opacity-70"
+                  data-testid={`completed-milestone-${m.id}`}
+                  aria-label={`View completed milestone: ${m.title}`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-7 h-7 rounded-full bg-primary text-white flex items-center justify-center flex-shrink-0">
+                      <Check className="w-4 h-4" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-foreground">{m.title}</p>
+                      <p className="text-xs text-text-mid truncate">
+                        {m.target}
+                        {m.movedCount > 0 && ` · Adjusted ${m.movedCount}x`}
+                      </p>
+                    </div>
+                  </div>
+                </button>
+              ))}
             </div>
           </div>
         )}
@@ -298,6 +460,19 @@ export default function Dashboard() {
           </div>
         )}
       </div>
+
+      {/* Chat FAB */}
+      <button
+        onClick={() => setChatOpen(true)}
+        className="fixed bottom-6 right-6 w-14 h-14 bg-[#2C5E3F] text-white rounded-full shadow-lg flex items-center justify-center hover:bg-[#234D33] transition-colors z-40"
+        data-testid="chat-fab"
+        aria-label="Open chat"
+      >
+        <MessageCircle className="w-6 h-6" />
+      </button>
+
+      {/* Chat Sheet */}
+      <ChatSheet isOpen={chatOpen} onClose={() => setChatOpen(false)} />
     </div>
   );
 }

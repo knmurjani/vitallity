@@ -5,6 +5,10 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { signupSchema, loginSchema } from "@shared/schema";
 import { searchFoods } from "@shared/foods";
+import { callHaiku } from "./ai/haiku";
+import { callSonnet } from "./ai/sonnet";
+import { callOpus } from "./ai/opus";
+import { getUserContext, buildInsightSystemPrompt, buildChatSystemPrompt, buildMotivationPrompt, buildWeeklyReviewPrompt } from "./ai/prompts";
 
 const JWT_SECRET = "vitallity-dev-secret-2026";
 
@@ -503,6 +507,673 @@ export async function registerRoutes(
     try {
       storage.resetAllData(req.user!.id);
       res.json({ success: true });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // ==================== PHASE 3: AI & CHAT ====================
+
+  // Helper: detect illness mode from recent check-ins
+  function detectIllnessMode(userId: number): { illnessMode: boolean; illnessDetails?: string } {
+    const todayCheckIn = storage.getTodayCheckIn(userId);
+    const recentCheckIns = storage.getCheckInsByUser(userId, 3);
+
+    // Check pain notes for illness keywords
+    const illnessKeywords = ["fever", "sick", "flu", "cold", "vomiting", "food poisoning", "infection"];
+    if (todayCheckIn?.painNotes) {
+      const notes = todayCheckIn.painNotes.toLowerCase();
+      const found = illnessKeywords.find(k => notes.includes(k));
+      if (found) {
+        return { illnessMode: true, illnessDetails: `User reports: ${todayCheckIn.painNotes}` };
+      }
+    }
+
+    // Check energy <= 3 AND pain >= 7 for 2+ consecutive check-ins
+    if (recentCheckIns.length >= 2) {
+      const consecutive = recentCheckIns.slice(0, 2).every(ci => (ci.energy || 10) <= 3 && (ci.painLevel || 0) >= 7);
+      if (consecutive) {
+        return { illnessMode: true, illnessDetails: "Low energy and high pain for consecutive days" };
+      }
+    }
+
+    return { illnessMode: false };
+  }
+
+  // Helper: detect recovery and resume milestones
+  function checkRecovery(userId: number): void {
+    const recentCheckIns = storage.getCheckInsByUser(userId, 2);
+    if (recentCheckIns.length >= 2) {
+      const recovered = recentCheckIns.slice(0, 2).every(ci => (ci.energy || 0) >= 5 && (ci.painLevel || 10) <= 4);
+      if (recovered) {
+        const milestones = storage.getMilestones(userId);
+        for (const m of milestones) {
+          if (m.status === "paused") {
+            storage.updateMilestoneStatus(m.id, "active");
+          }
+        }
+      }
+    }
+  }
+
+  // Helper: generate rule-based insights fallback
+  function generateRuleBasedInsights(userId: number): { text: string; priority: string; category: string }[] {
+    const ctx = getUserContext(userId);
+    const ci = ctx.todayCheckIn;
+    if (!ci) return [{ text: "Start your check-in to get personalized insights.", priority: "low", category: "general" }];
+
+    const items: { text: string; priority: string; category: string }[] = [];
+    const conditions = ctx.conditions.map(c => c.conditionName);
+    const foods = ctx.todayFoods;
+    const protein = foods.reduce((s: number, f: any) => s + (f.protein || 0) / 10, 0);
+    const carbs = foods.reduce((s: number, f: any) => s + (f.carbs || 0) / 10, 0);
+    const waterTotal = ci.totalWaterMl || ctx.todayWater.reduce((s: number, w: any) => s + w.amountMl * (w.quantity || 1), 0);
+    const exerciseTypes: string[] = ci.exerciseTypes ? (() => { try { return JSON.parse(ci.exerciseTypes); } catch { return []; } })() : [];
+
+    if ((ci.energy || 5) <= 3) items.push({ text: "Very low energy -- prioritize rest. Consider iron-rich foods if this persists.", priority: "high", category: "vitals" });
+    if ((ci.stress || 5) >= 8) items.push({ text: "Stress is very high. Try box breathing (4-4-4-4) for 5 minutes.", priority: "high", category: "mental" });
+    if ((ci.painLevel || 1) >= 7) items.push({ text: "Pain elevated. Skip intense exercise. Gentle stretching or warm compress.", priority: "high", category: "pain" });
+    if ((ci.sleepQuality || 5) <= 3) items.push({ text: "Poor sleep. No caffeine after noon. Consider magnesium before bed.", priority: "medium", category: "sleep" });
+    if ((ci.skinRating || 5) <= 3) items.push({ text: "Skin needs attention -- increase water, add antioxidant foods.", priority: "medium", category: "general" });
+    if (waterTotal < 1000) items.push({ text: "Water intake low. Aim for 2-3L today.", priority: "medium", category: "hydration" });
+    if (ci.traveling) items.push({ text: "Travel day -- pack nuts, fruits, water bottle.", priority: "low", category: "general" });
+    if (conditions.includes("Type 2 Diabetes") && carbs > 160) items.push({ text: "Carbs high for diabetes -- consider swapping rice for dal-roti.", priority: "high", category: "condition" });
+    if (conditions.includes("Fibromyalgia") && (ci.painLevel || 0) >= 5) items.push({ text: "Fibro flare -- be gentle. Rest is productive.", priority: "medium", category: "condition" });
+    if (conditions.includes("IBS") && (ci.stress || 0) >= 7) items.push({ text: "High stress + IBS -- stick to simple, low-FODMAP foods.", priority: "medium", category: "condition" });
+    if (conditions.includes("Chronic Migraine") && (ci.sleepQuality || 5) <= 4) items.push({ text: "Poor sleep triggers migraines. Prioritize rest tonight.", priority: "high", category: "condition" });
+    if (conditions.includes("Compressed Nerve") && exerciseTypes.some(e => ["Gym (self)", "Strength (self)"].includes(e))) {
+      items.push({ text: "With your nerve condition, avoid heavy lifting. Focus on core stability exercises.", priority: "medium", category: "condition" });
+    }
+    if (protein < 30 && foods.length > 0) items.push({ text: "Protein low. Add eggs, paneer, dal, or a protein shake.", priority: "medium", category: "nutrition" });
+    if (items.length === 0) items.push({ text: "You're tracking well today. Keep listening to your body.", priority: "low", category: "general" });
+
+    return items;
+  }
+
+  // POST /api/ai/insights
+  app.post("/api/ai/insights", extractUser, async (req: Request, res: Response) => {
+    try {
+      const userId = req.user!.id;
+      const ctx = getUserContext(userId);
+
+      let insights: { text: string; priority: string; category: string }[];
+      let motivation: string;
+      let source: "ai" | "rules" = "ai";
+
+      try {
+        // AI insights
+        const systemPrompt = buildInsightSystemPrompt(ctx);
+        const aiResponse = await callSonnet(systemPrompt, [{ role: "user", content: "Generate insights for today's check-in." }]);
+
+        // Parse JSON response — strip markdown code fences if present
+        try {
+          let cleaned = aiResponse.trim();
+          if (cleaned.startsWith("```")) {
+            cleaned = cleaned.replace(/^```(?:json)?\s*/, "").replace(/\s*```$/, "");
+          }
+          insights = JSON.parse(cleaned);
+          if (!Array.isArray(insights)) {
+            insights = [{ text: aiResponse, priority: "medium", category: "general" }];
+          }
+        } catch {
+          insights = [{ text: aiResponse, priority: "medium", category: "general" }];
+        }
+
+        // AI motivation
+        const ci = ctx.todayCheckIn;
+        const motPrompt = buildMotivationPrompt(ci?.energy || 5, ci?.mood || 5, ci?.stress || 5, ci?.painLevel || 1);
+        try {
+          motivation = await callHaiku("You generate short motivational quotes for a wellness app. No emoji.", motPrompt);
+        } catch {
+          motivation = "Every healthy choice today is an investment in tomorrow's you.";
+        }
+      } catch (err) {
+        console.error("[AI insights fallback]", err);
+        insights = generateRuleBasedInsights(userId);
+        source = "rules";
+        motivation = "Every healthy choice today is an investment in tomorrow's you.";
+      }
+
+      // Check illness mode and handle milestones
+      const { illnessMode } = detectIllnessMode(userId);
+      if (illnessMode) {
+        const milestones = storage.getMilestones(userId);
+        for (const m of milestones) {
+          if (m.status === "active" || m.status === "planned") {
+            storage.updateMilestoneStatus(m.id, "paused");
+          }
+        }
+      } else {
+        checkRecovery(userId);
+      }
+
+      res.json({ insights, motivation, source });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // POST /api/chat/message
+  app.post("/api/chat/message", extractUser, async (req: Request, res: Response) => {
+    try {
+      const userId = req.user!.id;
+      const { message, entryPoint, entryContext } = req.body;
+      const today = new Date().toISOString().split("T")[0];
+
+      const ctx = getUserContext(userId);
+      const { illnessMode, illnessDetails } = detectIllnessMode(userId);
+      const travelMode = ctx.todayCheckIn?.traveling || false;
+
+      // Get today's chat history
+      const history = storage.getChatMessages(userId, today);
+      const chatHistory = history.map(m => ({ role: m.role, content: m.content }));
+
+      // Add new user message
+      chatHistory.push({ role: "user", content: message });
+
+      // Build system prompt
+      const systemPrompt = buildChatSystemPrompt(ctx, travelMode, illnessMode, illnessDetails);
+
+      // Call Sonnet
+      const aiResponse = await callSonnet(systemPrompt, chatHistory);
+
+      // Parse for food log blocks
+      let foodLogItems: any[] | undefined;
+      const foodMatch = aiResponse.match(/\[FOOD_LOG\]([\s\S]*?)\[\/FOOD_LOG\]/);
+      if (foodMatch) {
+        try {
+          foodLogItems = JSON.parse(foodMatch[1].trim());
+        } catch {}
+      }
+
+      // Clean response (remove food log block from display text)
+      const displayResponse = aiResponse.replace(/\[FOOD_LOG\][\s\S]*?\[\/FOOD_LOG\]/, "").trim();
+
+      // Save messages
+      const metadata = entryPoint ? JSON.stringify({ entryPoint, entryContext }) : undefined;
+      storage.addChatMessage(userId, today, "user", message, metadata);
+      storage.addChatMessage(userId, today, "assistant", displayResponse, foodLogItems ? JSON.stringify({ foodLogItems }) : undefined);
+
+      res.json({ response: displayResponse, foodLogItems, metadata: metadata ? JSON.parse(metadata) : undefined });
+    } catch (err: any) {
+      console.error("[Chat error]", err);
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // GET /api/chat/messages
+  app.get("/api/chat/messages", extractUser, (req: Request, res: Response) => {
+    try {
+      const userId = req.user!.id;
+      const date = (req.query.date as string) || new Date().toISOString().split("T")[0];
+      const messages = storage.getChatMessages(userId, date);
+      res.json({ messages });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // POST /api/chat/food/confirm
+  app.post("/api/chat/food/confirm", extractUser, (req: Request, res: Response) => {
+    try {
+      const userId = req.user!.id;
+      const { items } = req.body;
+
+      // Get or create today's check-in
+      let checkIn = storage.getTodayCheckIn(userId);
+      if (!checkIn) {
+        const hour = new Date().getHours();
+        let timeOfDay = "morning";
+        if (hour >= 12 && hour < 17) timeOfDay = "afternoon";
+        else if (hour >= 17 && hour < 21) timeOfDay = "evening";
+        else if (hour >= 21) timeOfDay = "night";
+        checkIn = storage.createCheckIn(userId, { timeOfDay });
+      }
+
+      for (const item of items) {
+        storage.addFoodLog({
+          checkInId: checkIn.id,
+          userId,
+          foodName: item.name,
+          mealType: item.meal || "snack",
+          quantity: String(item.qty || 1),
+          unit: item.unit || "serving",
+          source: item.source || "Homemade",
+          calories: item.calories || 0,
+          protein: Math.round((item.protein || 0) * 10),
+          carbs: Math.round((item.carbs || 0) * 10),
+          fat: Math.round((item.fat || 0) * 10),
+        });
+      }
+
+      // Recalculate totals
+      const allFoods = storage.getFoodLogs(checkIn.id);
+      const totalCalories = allFoods.reduce((s, f) => s + (f.calories || 0), 0);
+      const totalProtein = allFoods.reduce((s, f) => s + Math.round((f.protein || 0) / 10), 0);
+      const totalCarbs = allFoods.reduce((s, f) => s + Math.round((f.carbs || 0) / 10), 0);
+      const totalFat = allFoods.reduce((s, f) => s + Math.round((f.fat || 0) / 10), 0);
+      storage.updateCheckIn(checkIn.id, { totalCalories, totalProtein, totalCarbs, totalFat });
+
+      res.json({ success: true, updatedTotals: { totalCalories, totalProtein, totalCarbs, totalFat } });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // POST /api/ai/weekly-review
+  app.post("/api/ai/weekly-review", extractUser, async (req: Request, res: Response) => {
+    try {
+      const userId = req.user!.id;
+      const ctx = getUserContext(userId);
+
+      // Get 7 days of check-in data
+      const end = new Date().toISOString().split("T")[0];
+      const start = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split("T")[0];
+      const checkIns = storage.getCheckInsForDateRange(userId, start, end);
+
+      if (checkIns.length === 0) {
+        res.status(400).json({ message: "No check-ins found for the past week" });
+        return;
+      }
+
+      const weeklyData = checkIns.map(ci => ({
+        checkIn: ci,
+        foods: storage.getFoodLogsForCheckIn(ci.id),
+        water: storage.getWaterLogsForCheckIn(ci.id),
+      }));
+
+      const systemPrompt = buildWeeklyReviewPrompt(ctx, weeklyData);
+      const aiResponse = await callOpus(systemPrompt, "Generate the weekly review now.");
+
+      let reviewData: any;
+      try {
+        let cleanedReview = aiResponse.trim();
+        if (cleanedReview.startsWith("```")) {
+          cleanedReview = cleanedReview.replace(/^```(?:json)?\s*/, "").replace(/\s*```$/, "");
+        }
+        reviewData = JSON.parse(cleanedReview);
+      } catch {
+        reviewData = {
+          summary: aiResponse,
+          wins: [],
+          improvements: [],
+          milestoneSuggestion: null,
+          nextWeekFocus: "Continue tracking consistently",
+          calibrationUpdate: null,
+        };
+      }
+
+      const review = storage.saveWeeklyReview(userId, start, end, JSON.stringify(reviewData));
+      res.json({ review: { ...review, data: reviewData } });
+    } catch (err: any) {
+      console.error("[Weekly review error]", err);
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // GET /api/ai/weekly-review/latest
+  app.get("/api/ai/weekly-review/latest", extractUser, (req: Request, res: Response) => {
+    try {
+      const userId = req.user!.id;
+      const review = storage.getLatestWeeklyReview(userId);
+      if (!review) {
+        res.json({ review: null });
+        return;
+      }
+      let data: any = null;
+      try { data = JSON.parse(review.summaryJson); } catch {}
+      res.json({ review: { ...review, data } });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // ==================== PHASE 4: MILESTONES, CALIBRATION, PROFILE ====================
+
+  // GET /api/milestones/:id
+  app.get("/api/milestones/:id", extractUser, (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id as string);
+      const milestone = storage.getMilestoneById(id);
+      if (!milestone || milestone.userId !== req.user!.id) {
+        res.status(404).json({ message: "Milestone not found" });
+        return;
+      }
+      res.json({ milestone });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // PUT /api/milestones/:id
+  app.put("/api/milestones/:id", extractUser, (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id as string);
+      const milestone = storage.getMilestoneById(id);
+      if (!milestone || milestone.userId !== req.user!.id) {
+        res.status(404).json({ message: "Milestone not found" });
+        return;
+      }
+      storage.updateMilestone(id, req.body);
+      const updated = storage.getMilestoneById(id);
+      res.json({ milestone: updated });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // POST /api/milestones/:id/adjust
+  app.post("/api/milestones/:id/adjust", extractUser, (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id as string);
+      const milestone = storage.getMilestoneById(id);
+      if (!milestone || milestone.userId !== req.user!.id) {
+        res.status(404).json({ message: "Milestone not found" });
+        return;
+      }
+      const { newTarget, newTimeframe, reasonCategory, reasonText, newSteps } = req.body;
+
+      storage.addMilestoneHistoryEntry(id, req.user!.id, "adjusted", {
+        oldTarget: milestone.target,
+        newTarget: newTarget || milestone.target,
+        oldTimeframe: milestone.timeframe,
+        newTimeframe: newTimeframe || milestone.timeframe,
+        reasonCategory,
+        reasonText,
+      });
+
+      const currentMoved = milestone.movedCount || 0;
+      storage.updateMilestone(id, {
+        target: newTarget || milestone.target,
+        timeframe: newTimeframe || milestone.timeframe,
+        movedCount: currentMoved + 1,
+      });
+
+      if (newSteps && Array.isArray(newSteps)) {
+        const existingSteps = milestone.steps;
+        for (const s of existingSteps) {
+          storage.deleteMilestoneStep(s.id);
+        }
+        for (const s of newSteps) {
+          storage.addMilestoneStep(id, s.weekNumber, s.description);
+        }
+      }
+
+      const moved = currentMoved + 1;
+      let normMessage = "Adjustment saved.";
+      if (moved === 1) normMessage = "First adjustment -- totally normal. Plans change.";
+      else if (moved === 2) normMessage = "Second adjustment. Real progress isn't a straight line.";
+      else if (moved >= 3) normMessage = `${moved} adjustments -- that's not failure, that's adaptation. Keep going.`;
+
+      const updated = storage.getMilestoneById(id);
+      res.json({ milestone: updated, normalizationMessage: normMessage });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // POST /api/milestones/:id/complete
+  app.post("/api/milestones/:id/complete", extractUser, (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id as string);
+      const milestone = storage.getMilestoneById(id);
+      if (!milestone || milestone.userId !== req.user!.id) {
+        res.status(404).json({ message: "Milestone not found" });
+        return;
+      }
+      storage.completeMilestone(id, req.user!.id);
+      const updated = storage.getMilestoneById(id);
+      res.json({ milestone: updated });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // POST /api/milestones/:id/step/:stepId
+  app.post("/api/milestones/:id/step/:stepId", extractUser, (req: Request, res: Response) => {
+    try {
+      const milestoneId = parseInt(req.params.id as string);
+      const stepId = parseInt(req.params.stepId as string);
+      const milestone = storage.getMilestoneById(milestoneId);
+      if (!milestone || milestone.userId !== req.user!.id) {
+        res.status(404).json({ message: "Milestone not found" });
+        return;
+      }
+      const { status } = req.body;
+      storage.updateMilestoneStep(stepId, status);
+      if (status === "done" || status === "skipped") {
+        storage.addMilestoneHistoryEntry(milestoneId, req.user!.id, status === "done" ? "step_done" : "step_skipped", {
+          stepId,
+          reasonText: req.body.reason,
+        });
+      }
+      const updated = storage.getMilestoneById(milestoneId);
+      res.json({ milestone: updated });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // POST /api/milestones/:id/discuss
+  app.post("/api/milestones/:id/discuss", extractUser, (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id as string);
+      const milestone = storage.getMilestoneById(id);
+      if (!milestone || milestone.userId !== req.user!.id) {
+        res.status(404).json({ message: "Milestone not found" });
+        return;
+      }
+      const today = new Date().toISOString().split("T")[0];
+      const contextMsg = `I want to discuss my milestone: "${milestone.title}" (target: ${milestone.target}, timeframe: ${milestone.timeframe}, status: ${milestone.status}, adjusted ${milestone.movedCount || 0} times). Steps completed: ${milestone.steps.filter(s => s.status === "done").length}/${milestone.steps.length}.`;
+      storage.addChatMessage(req.user!.id, today, "user", contextMsg, JSON.stringify({ entryPoint: "milestone", milestoneId: id }));
+      res.json({ message: contextMsg });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // GET /api/calibration
+  app.get("/api/calibration", extractUser, (req: Request, res: Response) => {
+    try {
+      const snapshot = storage.getLatestCalibration(req.user!.id);
+      if (!snapshot) {
+        res.json({ snapshot: null, gaps: [] });
+        return;
+      }
+      let gaps: any[] = [];
+      try { gaps = JSON.parse(snapshot.gapsJson || "[]"); } catch {}
+      res.json({ snapshot, gaps });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // POST /api/calibration/compute
+  app.post("/api/calibration/compute", extractUser, (req: Request, res: Response) => {
+    try {
+      const userId = req.user!.id;
+      const profile = storage.getProfile(userId);
+      const end = new Date().toISOString().split("T")[0];
+      const startDate = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString().split("T")[0];
+      const recentCheckIns = storage.getCheckInsForDateRange(userId, startDate, end);
+
+      const total = recentCheckIns.length;
+      if (total === 0) {
+        res.json({ snapshot: null, gaps: [], message: "Not enough data yet" });
+        return;
+      }
+
+      const withFood = recentCheckIns.filter(ci => (ci.totalCalories || 0) > 0).length;
+      const withExercise = recentCheckIns.filter(ci => (ci.exerciseDuration || 0) > 0).length;
+      const foodLoggingPct = Math.round((withFood / total) * 100);
+      const exerciseAdherencePct = Math.round((withExercise / total) * 100);
+
+      const user = storage.getUserById(userId);
+      const daysSinceOnboarding = user?.createdAt ? Math.max(1, Math.floor((Date.now() - new Date(user.createdAt).getTime()) / (24 * 60 * 60 * 1000))) : 14;
+      const checkinConsistencyPct = Math.min(100, Math.round((total / Math.min(14, daysSinceOnboarding)) * 100));
+
+      // Calorie accuracy
+      let calTarget = 2000;
+      if (profile) {
+        const { weightKg, heightCm, age, gender, activityLevel } = profile;
+        if (weightKg && heightCm && age) {
+          let bmr = 10 * weightKg + 6.25 * heightCm - 5 * age;
+          bmr += (gender === "Male" || gender === "male") ? 5 : -161;
+          const mult = activityLevel === "Sedentary" ? 1.2 : activityLevel === "Lightly Active" ? 1.375 : 1.55;
+          calTarget = Math.round(bmr * mult - 500);
+        }
+      }
+      const withFoodCIs = recentCheckIns.filter(ci => (ci.totalCalories || 0) > 0);
+      const withinTarget = withFoodCIs.filter(ci => Math.abs((ci.totalCalories || 0) - calTarget) <= 200).length;
+      const calorieAccuracyPct = withFoodCIs.length > 0 ? Math.round((withinTarget / withFoodCIs.length) * 100) : 0;
+
+      // Gap detection
+      const gaps: { type: string; message: string; statedScore: number; actualMetric: number }[] = [];
+      const nk = profile?.nutritionKnowledge || 0;
+      const ek = profile?.exerciseKnowledge || 0;
+      const sd = profile?.selfDiscipline || 0;
+      const ch = profile?.consistencyHistory || 0;
+
+      if (nk >= 8 && foodLoggingPct < 50) {
+        gaps.push({ type: "nutrition_gap", message: "You rated your nutrition knowledge highly, but food logging has been inconsistent. No judgement -- let's find what's blocking you.", statedScore: nk, actualMetric: foodLoggingPct });
+      }
+      if (ek >= 8 && exerciseAdherencePct < 40) {
+        gaps.push({ type: "exercise_gap", message: "Your exercise knowledge is strong, but activity tracking shows a gap. Let's look at what's realistic right now.", statedScore: ek, actualMetric: exerciseAdherencePct });
+      }
+      if (sd >= 8 && ((foodLoggingPct + exerciseAdherencePct + checkinConsistencyPct) / 3) < 50) {
+        gaps.push({ type: "discipline_gap", message: "Self-discipline is about systems, not willpower. Let's build routines that work with your life.", statedScore: sd, actualMetric: Math.round((foodLoggingPct + exerciseAdherencePct + checkinConsistencyPct) / 3) });
+      }
+      if (ch >= 8 && checkinConsistencyPct < 60) {
+        gaps.push({ type: "consistency_gap", message: "Consistency is a skill that grows over time. Your check-in streak can be rebuilt.", statedScore: ch, actualMetric: checkinConsistencyPct });
+      }
+
+      const snapshot = storage.saveCalibrationSnapshot(userId, {
+        foodLoggingPct,
+        exerciseAdherencePct,
+        checkinConsistencyPct,
+        calorieAccuracyPct,
+        gapsJson: JSON.stringify(gaps),
+      });
+
+      res.json({ snapshot, gaps });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // PUT /api/profile
+  app.put("/api/profile", extractUser, (req: Request, res: Response) => {
+    try {
+      const userId = req.user!.id;
+      const updates = { ...req.body };
+
+      if (updates.weightKg && updates.heightCm) {
+        updates.bmi = (updates.weightKg / Math.pow(updates.heightCm / 100, 2)).toFixed(1);
+      } else if (updates.weightKg || updates.heightCm) {
+        const profile = storage.getProfile(userId);
+        const w = updates.weightKg || profile?.weightKg;
+        const h = updates.heightCm || profile?.heightCm;
+        if (w && h) updates.bmi = (w / Math.pow(h / 100, 2)).toFixed(1);
+      }
+
+      storage.updateProfile(userId, updates);
+      const profile = storage.getProfile(userId);
+      res.json({ profile });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // POST /api/profile/conditions
+  app.post("/api/profile/conditions", extractUser, (req: Request, res: Response) => {
+    try {
+      const { name, isChronic } = req.body;
+      const condition = storage.addCondition(req.user!.id, name, isChronic !== false);
+      res.status(201).json({ condition });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // DELETE /api/profile/conditions/:id
+  app.delete("/api/profile/conditions/:id", extractUser, (req: Request, res: Response) => {
+    try {
+      storage.removeCondition(parseInt(req.params.id as string));
+      res.json({ success: true });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // POST /api/profile/medications
+  app.post("/api/profile/medications", extractUser, (req: Request, res: Response) => {
+    try {
+      const { name } = req.body;
+      const medication = storage.addMedication(req.user!.id, name);
+      res.status(201).json({ medication });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // DELETE /api/profile/medications/:id
+  app.delete("/api/profile/medications/:id", extractUser, (req: Request, res: Response) => {
+    try {
+      storage.removeMedication(parseInt(req.params.id as string));
+      res.json({ success: true });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // POST /api/profile/goals
+  app.post("/api/profile/goals", extractUser, (req: Request, res: Response) => {
+    try {
+      const { goalType, customDescription, targetValue, targetTimeline } = req.body;
+      const goal = storage.addGoal(req.user!.id, goalType, customDescription, targetValue, targetTimeline);
+      res.status(201).json({ goal });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // DELETE /api/profile/goals/:id
+  app.delete("/api/profile/goals/:id", extractUser, (req: Request, res: Response) => {
+    try {
+      storage.removeGoal(parseInt(req.params.id as string));
+      res.json({ success: true });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // GET /api/notifications/prefs
+  app.get("/api/notifications/prefs", extractUser, (req: Request, res: Response) => {
+    try {
+      const prefs = storage.getNotificationPrefs(req.user!.id);
+      res.json({ prefs: prefs || null });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // PUT /api/notifications/prefs
+  app.put("/api/notifications/prefs", extractUser, (req: Request, res: Response) => {
+    try {
+      const prefs = storage.saveNotificationPrefs(req.user!.id, req.body);
+      res.json({ prefs });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // GET /api/export/json
+  app.get("/api/export/json", extractUser, (req: Request, res: Response) => {
+    try {
+      const data = storage.getFullExportData(req.user!.id);
+      res.setHeader("Content-Type", "application/json");
+      res.setHeader("Content-Disposition", "attachment; filename=vitallity-export.json");
+      res.json(data);
     } catch (err: any) {
       res.status(500).json({ message: err.message || "Server error" });
     }
