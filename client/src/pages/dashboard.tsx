@@ -16,6 +16,14 @@ import {
   Pause,
   CheckCircle,
   BarChart3,
+  Flame,
+  Trophy,
+  Star,
+  Heart,
+  Target,
+  Crown,
+  Shield,
+  Award,
 } from "lucide-react";
 import ChatSheet from "@/components/chat-sheet";
 
@@ -82,6 +90,9 @@ export default function Dashboard() {
   const [weeklyReview, setWeeklyReview] = useState<WeeklyReviewData | null>(null);
   const [reviewExpanded, setReviewExpanded] = useState(false);
   const [calibration, setCalibration] = useState<CalibrationData | null>(null);
+  const [totalPoints, setTotalPoints] = useState(0);
+  const [streak, setStreak] = useState(0);
+  const [recentBadges, setRecentBadges] = useState<any[]>([]);
 
   useEffect(() => {
     authFetch("GET", "/api/dashboard")
@@ -100,6 +111,15 @@ export default function Dashboard() {
       .then((res) => res.json())
       .then((d) => {
         if (d.gaps && d.gaps.length > 0) setCalibration(d);
+      })
+      .catch(() => {});
+
+    authFetch("GET", "/api/badges/my")
+      .then((res) => res.json())
+      .then((d) => {
+        setTotalPoints(d.totalPoints || 0);
+        setStreak(d.streak || 0);
+        setRecentBadges((d.badges || []).slice(0, 5));
       })
       .catch(() => {});
   }, [authFetch]);
@@ -140,19 +160,29 @@ export default function Dashboard() {
       {/* Forest green gradient header */}
       <div className="bg-gradient-to-b from-[#2C5E3F] to-[#3A7A52] rounded-b-3xl px-5 pt-6 pb-8">
         <div className="max-w-[560px] mx-auto">
-          {/* Top row: date + settings */}
+          {/* Top row: date + points + settings */}
           <div className="flex items-center justify-between mb-4">
             <p className="text-white/70 text-sm font-body">
               {formatDate(new Date())}
             </p>
-            <button
-              onClick={() => setLocation("/settings")}
-              className="w-10 h-10 rounded-full bg-white/15 flex items-center justify-center"
-              data-testid="settings-btn"
-              aria-label="Settings"
-            >
-              <Settings className="w-5 h-5 text-white" />
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setLocation("/badges")}
+                className="flex items-center gap-1.5 bg-white/15 rounded-full px-2.5 py-1.5"
+                data-testid="points-pill"
+              >
+                <Zap className="w-3.5 h-3.5 text-[hsl(var(--gold))]" />
+                <span className="text-xs font-semibold text-white">{totalPoints.toLocaleString()}</span>
+              </button>
+              <button
+                onClick={() => setLocation("/settings")}
+                className="w-10 h-10 rounded-full bg-white/15 flex items-center justify-center"
+                data-testid="settings-btn"
+                aria-label="Settings"
+              >
+                <Settings className="w-5 h-5 text-white" />
+              </button>
+            </div>
           </div>
 
           {/* Greeting */}
@@ -164,38 +194,67 @@ export default function Dashboard() {
           </h1>
 
           {/* Stat tiles */}
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-4 gap-2">
             <div className="bg-white/15 backdrop-blur-sm rounded-xl p-3 text-center">
               <p className="text-white/60 text-[10px] font-semibold uppercase tracking-wider mb-1">
                 Weight
               </p>
-              <p className="text-white font-display text-lg font-bold">
+              <p className="text-white font-display text-base font-bold">
                 {displayWeight || "--"}
-                <span className="text-white/60 text-xs font-body">
-                  {" "}
-                  {targetWeight ? `\u2192 ${targetWeight}kg` : "kg"}
-                </span>
+                <span className="text-white/60 text-[10px] font-body"> kg</span>
               </p>
             </div>
             <div className="bg-white/15 backdrop-blur-sm rounded-xl p-3 text-center">
               <p className="text-white/60 text-[10px] font-semibold uppercase tracking-wider mb-1">
                 Check-ins
               </p>
-              <p className="text-white font-display text-lg font-bold">
+              <p className="text-white font-display text-base font-bold">
                 {stats.checkInCount}
-                <span className="text-white/60 text-xs font-body"> tracked</span>
               </p>
             </div>
             <div className="bg-white/15 backdrop-blur-sm rounded-xl p-3 text-center">
               <p className="text-white/60 text-[10px] font-semibold uppercase tracking-wider mb-1">
                 Milestones
               </p>
-              <p className="text-white font-display text-lg font-bold">
+              <p className="text-white font-display text-base font-bold">
                 {stats.activeMilestones}
-                <span className="text-white/60 text-xs font-body"> active</span>
+              </p>
+            </div>
+            <div className="bg-white/15 backdrop-blur-sm rounded-xl p-3 text-center" data-testid="streak-stat">
+              <p className="text-white/60 text-[10px] font-semibold uppercase tracking-wider mb-1">
+                Streak
+              </p>
+              <p className="text-white font-display text-base font-bold">
+                {streak}
+                <span className="text-white/60 text-[10px] font-body"> days</span>
               </p>
             </div>
           </div>
+
+          {/* Recent badges horizontal scroll */}
+          {recentBadges.length > 0 && (
+            <div className="mt-3">
+              <button
+                onClick={() => setLocation("/badges")}
+                className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1"
+                data-testid="recent-badges"
+              >
+                {recentBadges.map((b: any) => {
+                  const badgeIconMap: Record<string, React.ElementType> = {
+                    trophy: Trophy, flame: Flame, star: Star, heart: Heart,
+                    target: Target, zap: Zap, crown: Crown, shield: Shield,
+                  };
+                  const BadgeIcon = badgeIconMap[b.iconType] || Award;
+                  return (
+                    <div key={b.id} className="flex items-center gap-1.5 bg-white/10 rounded-full px-2.5 py-1 shrink-0">
+                      <BadgeIcon className="w-3 h-3 text-[hsl(var(--gold))]" />
+                      <span className="text-[10px] font-medium text-white whitespace-nowrap">{b.name}</span>
+                    </div>
+                  );
+                })}
+              </button>
+            </div>
+          )}
         </div>
       </div>
 

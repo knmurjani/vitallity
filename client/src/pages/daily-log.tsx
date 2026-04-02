@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { useAuth, useAuthFetch } from "@/hooks/use-auth";
 import { useLocation } from "wouter";
 import { RangeSlider } from "@/components/ui/range-slider";
+import { useBadgeNotifications } from "@/contexts/badge-context";
 import {
   ArrowLeft, Save, Loader2, ChevronLeft, ChevronRight,
   Droplets, Footprints, Dumbbell, Pill, Moon, Brain,
@@ -67,6 +68,7 @@ export default function DailyLog() {
   const { user } = useAuth();
   const authFetch = useAuthFetch();
   const [, setLocation] = useLocation();
+  const { processBadgeResponse } = useBadgeNotifications();
 
   const [selectedDate, setSelectedDate] = useState(formatDateISO(new Date()));
   const [data, setData] = useState<DailyLogData>({ ...emptyLog });
@@ -142,10 +144,12 @@ export default function DailyLog() {
   const saveLog = async () => {
     setSaving(true);
     try {
-      await authFetch("POST", "/api/daily-log", {
+      const res = await authFetch("POST", "/api/daily-log", {
         date: selectedDate,
         ...data,
       });
+      const result = await res.json();
+      processBadgeResponse(result);
       await loadHistory();
     } catch (err) {
       console.error("Save error:", err);

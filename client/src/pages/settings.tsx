@@ -20,7 +20,17 @@ import {
   Download,
   Check,
   BarChart3,
+  Send,
+  MessageSquare,
+  Sheet,
+  BookOpen,
+  ExternalLink,
+  LinkIcon,
+  Unlink,
+  Loader2,
+  Award,
 } from "lucide-react";
+import AppTour from "@/components/app-tour";
 
 interface SettingsData {
   user: { id: number; email: string };
@@ -103,6 +113,18 @@ export default function Settings() {
   // Exporting
   const [exporting, setExporting] = useState(false);
 
+  // Telegram
+  const [telegramStatus, setTelegramStatus] = useState<{ configured: boolean; linked: boolean } | null>(null);
+  const [telegramLink, setTelegramLink] = useState<{ token: string; deepLink: string } | null>(null);
+  const [generatingLink, setGeneratingLink] = useState(false);
+
+  // Google Sheets
+  const [sheetsStatus, setSheetsStatus] = useState<{ configured: boolean; connected: boolean; spreadsheetUrl: string | null } | null>(null);
+  const [syncingSheets, setSyncingSheets] = useState(false);
+
+  // App Tour replay
+  const [showTour, setShowTour] = useState(false);
+
   const fetchData = useCallback(async () => {
     try {
       const res = await authFetch("GET", "/api/settings");
@@ -127,11 +149,29 @@ export default function Settings() {
     } catch {}
   }, [authFetch]);
 
+  const fetchTelegramStatus = useCallback(async () => {
+    try {
+      const res = await authFetch("GET", "/api/telegram/status");
+      const d = await res.json();
+      setTelegramStatus(d);
+    } catch {}
+  }, [authFetch]);
+
+  const fetchSheetsStatus = useCallback(async () => {
+    try {
+      const res = await authFetch("GET", "/api/google-sheets/status");
+      const d = await res.json();
+      setSheetsStatus(d);
+    } catch {}
+  }, [authFetch]);
+
   useEffect(() => {
     fetchData();
     fetchNotifs();
     fetchCalibration();
-  }, [fetchData, fetchNotifs, fetchCalibration]);
+    fetchTelegramStatus();
+    fetchSheetsStatus();
+  }, [fetchData, fetchNotifs, fetchCalibration, fetchTelegramStatus, fetchSheetsStatus]);
 
   const toggleSection = (section: string) => {
     setExpandedSection(prev => prev === section ? null : section);
@@ -847,6 +887,208 @@ export default function Settings() {
           )}
         </div>
 
+        {/* Messaging Section */}
+        <div className="vitallity-card overflow-hidden" data-testid="messaging-section">
+          <button
+            className="w-full flex items-center gap-3 p-4"
+            onClick={() => toggleSection("messaging")}
+          >
+            <Send className="w-4 h-4 text-primary" />
+            <span className="flex-1 text-left text-sm font-semibold">Messaging</span>
+            {expandedSection === "messaging" ? <ChevronUp className="w-4 h-4 text-text-mid" /> : <ChevronDown className="w-4 h-4 text-text-mid" />}
+          </button>
+          {expandedSection === "messaging" && (
+            <div className="px-4 pb-4 space-y-4">
+              {/* Telegram */}
+              <div className="p-3 rounded-xl bg-muted/50" data-testid="telegram-section">
+                <div className="flex items-center gap-2 mb-2">
+                  <Send className="w-4 h-4 text-[#0088cc]" />
+                  <span className="text-sm font-semibold">Telegram</span>
+                </div>
+                {telegramStatus?.configured ? (
+                  telegramStatus.linked ? (
+                    <div>
+                      <p className="text-xs text-primary font-medium mb-2 flex items-center gap-1">
+                        <Check className="w-3 h-3" /> Connected
+                      </p>
+                      <button
+                        onClick={async () => {
+                          await authFetch("POST", "/api/telegram/unlink");
+                          fetchTelegramStatus();
+                        }}
+                        className="text-xs text-[hsl(var(--rose))] font-medium flex items-center gap-1"
+                        data-testid="telegram-unlink"
+                      >
+                        <Unlink className="w-3 h-3" /> Disconnect
+                      </button>
+                    </div>
+                  ) : telegramLink ? (
+                    <div>
+                      <p className="text-xs text-muted-foreground mb-2">
+                        Open Telegram and message the bot with this code:
+                      </p>
+                      <p className="text-sm font-mono font-bold text-foreground mb-2">{telegramLink.token}</p>
+                      <a
+                        href={telegramLink.deepLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="vitallity-btn-primary text-xs py-2 px-4 inline-flex items-center gap-1"
+                        data-testid="telegram-deep-link"
+                      >
+                        <ExternalLink className="w-3 h-3" /> Open Telegram
+                      </a>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={async () => {
+                        setGeneratingLink(true);
+                        try {
+                          const res = await authFetch("POST", "/api/telegram/generate-link");
+                          const d = await res.json();
+                          setTelegramLink(d);
+                        } catch {} finally {
+                          setGeneratingLink(false);
+                        }
+                      }}
+                      className="vitallity-btn-primary text-xs py-2 px-4 flex items-center gap-1"
+                      disabled={generatingLink}
+                      data-testid="telegram-connect"
+                    >
+                      {generatingLink ? <Loader2 className="w-3 h-3 animate-spin" /> : <LinkIcon className="w-3 h-3" />}
+                      Connect Telegram
+                    </button>
+                  )
+                ) : (
+                  <p className="text-xs text-muted-foreground">Telegram integration not configured</p>
+                )}
+              </div>
+
+              {/* WhatsApp Coming Soon */}
+              <div className="p-3 rounded-xl bg-muted/50" data-testid="whatsapp-section">
+                <div className="flex items-center gap-2">
+                  <MessageSquare className="w-4 h-4 text-[#25D366]" />
+                  <span className="text-sm font-semibold">WhatsApp</span>
+                  <span className="text-[10px] font-semibold bg-primary/10 text-primary px-2 py-0.5 rounded-full">Coming Soon</span>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Google Sheets Section */}
+        <div className="vitallity-card overflow-hidden" data-testid="sheets-section">
+          <button
+            className="w-full flex items-center gap-3 p-4"
+            onClick={() => toggleSection("sheets")}
+          >
+            <Sheet className="w-4 h-4 text-[#0F9D58]" />
+            <span className="flex-1 text-left text-sm font-semibold">Google Sheets Sync</span>
+            {expandedSection === "sheets" ? <ChevronUp className="w-4 h-4 text-text-mid" /> : <ChevronDown className="w-4 h-4 text-text-mid" />}
+          </button>
+          {expandedSection === "sheets" && (
+            <div className="px-4 pb-4">
+              {sheetsStatus?.configured ? (
+                sheetsStatus.connected ? (
+                  <div className="space-y-3">
+                    <p className="text-xs text-primary font-medium flex items-center gap-1">
+                      <Check className="w-3 h-3" /> Connected
+                    </p>
+                    {sheetsStatus.spreadsheetUrl && (
+                      <a
+                        href={sheetsStatus.spreadsheetUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs text-primary font-medium flex items-center gap-1"
+                        data-testid="sheets-link"
+                      >
+                        <ExternalLink className="w-3 h-3" /> Open Spreadsheet
+                      </a>
+                    )}
+                    <div className="flex gap-2">
+                      <button
+                        onClick={async () => {
+                          setSyncingSheets(true);
+                          try {
+                            await authFetch("POST", "/api/google-sheets/sync");
+                          } catch {} finally {
+                            setSyncingSheets(false);
+                          }
+                        }}
+                        className="vitallity-btn-ghost text-xs py-2 px-3 flex items-center gap-1"
+                        disabled={syncingSheets}
+                        data-testid="sheets-sync"
+                      >
+                        {syncingSheets ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sheet className="w-3 h-3" />}
+                        Sync Now
+                      </button>
+                      <button
+                        onClick={async () => {
+                          await authFetch("POST", "/api/google-sheets/disconnect");
+                          fetchSheetsStatus();
+                        }}
+                        className="text-xs text-[hsl(var(--rose))] font-medium flex items-center gap-1"
+                        data-testid="sheets-disconnect"
+                      >
+                        <Unlink className="w-3 h-3" /> Disconnect
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    onClick={async () => {
+                      try {
+                        const res = await authFetch("GET", "/api/google-sheets/auth-url");
+                        const d = await res.json();
+                        window.open(d.url, "_blank", "width=500,height=600");
+                      } catch {}
+                    }}
+                    className="vitallity-btn-primary text-xs py-2 px-4 flex items-center gap-1"
+                    data-testid="sheets-connect"
+                  >
+                    <LinkIcon className="w-3 h-3" /> Connect Google Sheets
+                  </button>
+                )
+              ) : (
+                <p className="text-xs text-muted-foreground">Google Sheets sync requires server configuration</p>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* App Guide Section */}
+        <div className="vitallity-card overflow-hidden" data-testid="app-guide-section">
+          <button
+            className="w-full flex items-center gap-3 p-4"
+            onClick={() => toggleSection("guide")}
+          >
+            <BookOpen className="w-4 h-4 text-primary" />
+            <span className="flex-1 text-left text-sm font-semibold">App Guide</span>
+            {expandedSection === "guide" ? <ChevronUp className="w-4 h-4 text-text-mid" /> : <ChevronDown className="w-4 h-4 text-text-mid" />}
+          </button>
+          {expandedSection === "guide" && (
+            <div className="px-4 pb-4">
+              <button
+                onClick={() => setShowTour(true)}
+                className="vitallity-btn-ghost text-xs py-2 px-4 flex items-center gap-1"
+                data-testid="replay-tour"
+              >
+                <BookOpen className="w-3 h-3" /> Replay App Tour
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Rewards / Badges */}
+        <button
+          onClick={() => setLocation("/badges")}
+          className="vitallity-card w-full p-4 flex items-center gap-3"
+          data-testid="badges-link"
+        >
+          <Award className="w-4 h-4 text-primary" />
+          <span className="flex-1 text-left text-sm font-semibold">Rewards & Badges</span>
+          <ChevronDown className="w-4 h-4 text-text-mid -rotate-90" />
+        </button>
+
         {/* Logout */}
         <button
           onClick={() => { logout(); setLocation("/"); }}
@@ -856,6 +1098,9 @@ export default function Settings() {
         >
           Log Out
         </button>
+
+        {/* Tour overlay */}
+        {showTour && <AppTour onComplete={() => setShowTour(false)} />}
       </div>
     </div>
   );

@@ -14,6 +14,13 @@ export const users = sqliteTable("users", {
   phone: text("phone").unique(),
   authProvider: text("auth_provider").default("email"),
   avatarUrl: text("avatar_url"),
+  tourCompleted: integer("tour_completed", { mode: "boolean" }).default(false),
+  telegramChatId: text("telegram_chat_id"),
+  telegramLinked: integer("telegram_linked", { mode: "boolean" }).default(false),
+  telegramLinkToken: text("telegram_link_token"),
+  googleSheetsRefreshToken: text("google_sheets_refresh_token"),
+  googleSheetsSpreadsheetId: text("google_sheets_spreadsheet_id"),
+  googleSheetsConnected: integer("google_sheets_connected", { mode: "boolean" }).default(false),
 });
 
 export const profiles = sqliteTable("profiles", {
@@ -259,6 +266,36 @@ export const dailyLogs = sqliteTable("daily_logs", {
   createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`),
 });
 
+// ==================== BADGES & POINTS ====================
+
+export const badges = sqliteTable("badges", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+  description: text("description").notNull(),
+  iconType: text("icon_type").notNull(),
+  category: text("category").notNull(),
+  pointsAwarded: integer("points_awarded").notNull().default(10),
+  requirement: text("requirement"),
+  tier: text("tier").notNull().default("bronze"),
+});
+
+export const userBadges = sqliteTable("user_badges", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: integer("user_id").notNull(),
+  badgeId: integer("badge_id").notNull(),
+  earnedAt: text("earned_at").default(sql`CURRENT_TIMESTAMP`),
+});
+
+export const userPoints = sqliteTable("user_points", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: integer("user_id").notNull(),
+  amount: integer("amount").notNull(),
+  reason: text("reason").notNull(),
+  badgeId: integer("badge_id"),
+  createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`),
+});
+
 // ==================== AUTH: PHONE OTP ====================
 
 export const phoneOtps = sqliteTable("phone_otps", {
@@ -318,6 +355,11 @@ export type NotificationPref = typeof notificationPrefs.$inferSelect;
 export const insertDailyLogSchema = createInsertSchema(dailyLogs).omit({ id: true, createdAt: true });
 export type DailyLog = typeof dailyLogs.$inferSelect;
 export type InsertDailyLog = z.infer<typeof insertDailyLogSchema>;
+
+// Badge & Points types
+export type Badge = typeof badges.$inferSelect;
+export type UserBadge = typeof userBadges.$inferSelect;
+export type UserPoint = typeof userPoints.$inferSelect;
 
 // Auth types
 export type PhoneOtp = typeof phoneOtps.$inferSelect;

@@ -7,6 +7,9 @@ interface AuthUser {
   onboardingCompleted: boolean | null;
   onboardingStep: number | null;
   name?: string | null;
+  tourCompleted?: boolean | null;
+  telegramLinked?: boolean | null;
+  googleSheetsConnected?: boolean | null;
 }
 
 interface AuthContextType {

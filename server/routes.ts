@@ -9,6 +9,10 @@ import { callHaiku } from "./ai/haiku";
 import { callSonnet } from "./ai/sonnet";
 import { callOpus } from "./ai/opus";
 import { getUserContext, buildInsightSystemPrompt, buildChatSystemPrompt, buildMotivationPrompt, buildWeeklyReviewPrompt } from "./ai/prompts";
+import { checkAndAwardBadges } from "./badges";
+import { handleTelegramWebhook, isTelegramConfigured, sendReminders } from "./telegram";
+import { isGoogleSheetsConfigured, getAuthUrl, handleOAuthCallback, syncDailyLog, fullSync } from "./google-sheets";
+import crypto from "crypto";
 
 const JWT_SECRET = process.env.JWT_SECRET || "vitallity-dev-secret-2026";
 
@@ -136,6 +140,9 @@ export async function registerRoutes(
         email: user.email,
         onboardingCompleted: user.onboardingCompleted,
         onboardingStep: user.onboardingStep,
+        tourCompleted: user.tourCompleted,
+        telegramLinked: user.telegramLinked,
+        googleSheetsConnected: user.googleSheetsConnected,
       },
       profile: profile ? { name: profile.name } : null,
     });
@@ -458,7 +465,8 @@ export async function registerRoutes(
 
   app.post("/api/onboarding/complete", extractUser, (req: Request, res: Response) => {
     storage.completeOnboarding(req.user!.id);
-    res.json({ success: true });
+    const badgeResult = checkAndAwardBadges(req.user!.id, { action: "onboarding_complete" });
+    res.json({ success: true, ...badgeResult });
   });
 
   // ==================== PHASE 2: CHECK-IN ====================
@@ -481,7 +489,8 @@ export async function registerRoutes(
       else if (hour >= 21) timeOfDay = "night";
 
       const checkIn = storage.createCheckIn(userId, { timeOfDay });
-      res.status(201).json({ checkIn, foods: [], water: [] });
+      const badgeResult = checkAndAwardBadges(userId, { action: "check_in" });
+      res.status(201).json({ checkIn, foods: [], water: [], ...badgeResult });
     } catch (err: any) {
       res.status(500).json({ message: err.message || "Server error" });
     }
@@ -709,7 +718,10 @@ export async function registerRoutes(
         return;
       }
       const log = storage.upsertDailyLog({ userId: req.user!.id, date, ...fields });
-      res.json({ log });
+      const badgeResult = checkAndAwardBadges(req.user!.id, { action: "daily_log" });
+      // Trigger Google Sheets sync in background
+      syncDailyLog(req.user!.id, log).catch(err => console.error("[Sheets sync]", err));
+      res.json({ log, ...badgeResult });
     } catch (err: any) {
       res.status(500).json({ message: err.message || "Server error" });
     }
@@ -918,7 +930,8 @@ export async function registerRoutes(
       storage.addChatMessage(userId, today, "user", message, metadata);
       storage.addChatMessage(userId, today, "assistant", displayResponse, foodLogItems ? JSON.stringify({ foodLogItems }) : undefined);
 
-      res.json({ response: displayResponse, foodLogItems, metadata: metadata ? JSON.parse(metadata) : undefined });
+      const badgeResult = checkAndAwardBadges(userId, { action: "chat_message" });
+      res.json({ response: displayResponse, foodLogItems, metadata: metadata ? JSON.parse(metadata) : undefined, ...badgeResult });
     } catch (err: any) {
       console.error("[Chat error]", err);
       res.status(500).json({ message: err.message || "Server error" });
@@ -1398,6 +1411,225 @@ export async function registerRoutes(
       res.setHeader("Content-Type", "application/json");
       res.setHeader("Content-Disposition", "attachment; filename=vitallity-export.json");
       res.json(data);
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // ==================== BADGES & POINTS ====================
+
+  // GET /api/badges — all badges with user's earned status
+  app.get("/api/badges", extractUser, (req: Request, res: Response) => {
+    try {
+      const allBadges = storage.getAllBadges();
+      const userBadges = storage.getUserBadges(req.user!.id);
+      const earnedSlugs = new Set(userBadges.map(ub => ub.badge.slug));
+      const badges = allBadges.map(b => ({
+        ...b,
+        earned: earnedSlugs.has(b.slug),
+        earnedAt: userBadges.find(ub => ub.badge.slug === b.slug)?.earnedAt || null,
+      }));
+      res.json({ badges });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // GET /api/badges/my — user's earned badges + total points
+  app.get("/api/badges/my", extractUser, (req: Request, res: Response) => {
+    try {
+      const userBadges = storage.getUserBadges(req.user!.id);
+      const totalPoints = storage.getTotalPoints(req.user!.id);
+      const streak = storage.getDailyLogStreak(req.user!.id);
+      res.json({
+        badges: userBadges.map(ub => ({ ...ub.badge, earnedAt: ub.earnedAt })),
+        totalPoints,
+        streak,
+      });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // GET /api/points — user's point history
+  app.get("/api/points", extractUser, (req: Request, res: Response) => {
+    try {
+      const history = storage.getPointHistory(req.user!.id);
+      res.json({ history });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // GET /api/points/total — user's total points
+  app.get("/api/points/total", extractUser, (req: Request, res: Response) => {
+    try {
+      const total = storage.getTotalPoints(req.user!.id);
+      res.json({ total });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // ==================== TOUR ====================
+
+  // POST /api/user/tour-complete
+  app.post("/api/user/tour-complete", extractUser, (req: Request, res: Response) => {
+    try {
+      storage.completeTour(req.user!.id);
+      const badgeResult = checkAndAwardBadges(req.user!.id, { action: "tour_complete" });
+      res.json({ success: true, ...badgeResult });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // ==================== CHAT THREADS ====================
+
+  // GET /api/chat/threads — list all chat threads for user
+  app.get("/api/chat/threads", extractUser, (req: Request, res: Response) => {
+    try {
+      const threads = storage.getChatThreads(req.user!.id);
+      res.json({ threads });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // ==================== TELEGRAM ====================
+
+  // POST /api/telegram/generate-link — generate link token for Telegram
+  app.post("/api/telegram/generate-link", extractUser, (req: Request, res: Response) => {
+    try {
+      if (!isTelegramConfigured()) {
+        res.status(400).json({ message: "Telegram not configured" });
+        return;
+      }
+      const token = "VIT-" + crypto.randomBytes(6).toString("hex").toUpperCase();
+      storage.setTelegramLinkToken(req.user!.id, token);
+      const botUsername = process.env.TELEGRAM_BOT_USERNAME || "VitallityBot";
+      res.json({
+        token,
+        deepLink: `https://t.me/${botUsername}?start=${token}`,
+      });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // POST /api/telegram/webhook — receives Telegram updates
+  app.post("/api/telegram/webhook", async (req: Request, res: Response) => {
+    try {
+      await handleTelegramWebhook(req.body);
+      res.json({ ok: true });
+    } catch (err: any) {
+      console.error("[Telegram webhook error]", err);
+      res.json({ ok: true }); // Always return 200 to Telegram
+    }
+  });
+
+  // GET /api/telegram/status — check connection status
+  app.get("/api/telegram/status", extractUser, (req: Request, res: Response) => {
+    try {
+      const user = storage.getUserById(req.user!.id);
+      res.json({
+        configured: isTelegramConfigured(),
+        linked: user?.telegramLinked || false,
+        chatId: user?.telegramChatId || null,
+      });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // POST /api/telegram/unlink — unlink Telegram
+  app.post("/api/telegram/unlink", extractUser, (req: Request, res: Response) => {
+    try {
+      storage.unlinkTelegram(req.user!.id);
+      res.json({ success: true });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // POST /api/telegram/send-reminders — trigger reminders (for cron/external)
+  app.post("/api/telegram/send-reminders", async (_req: Request, res: Response) => {
+    try {
+      const sent = await sendReminders();
+      res.json({ sent });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // ==================== GOOGLE SHEETS ====================
+
+  // GET /api/google-sheets/auth-url — returns OAuth URL
+  app.get("/api/google-sheets/auth-url", extractUser, (req: Request, res: Response) => {
+    try {
+      if (!isGoogleSheetsConfigured()) {
+        res.status(400).json({ message: "Google Sheets not configured" });
+        return;
+      }
+      const state = jwt.sign({ userId: req.user!.id }, JWT_SECRET, { expiresIn: "10m" });
+      const url = getAuthUrl(state);
+      res.json({ url });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // GET /api/google-sheets/callback — OAuth callback
+  app.get("/api/google-sheets/callback", async (req: Request, res: Response) => {
+    try {
+      const { code, state } = req.query;
+      if (!code || !state) {
+        res.status(400).send("Missing code or state");
+        return;
+      }
+      const decoded = jwt.verify(state as string, JWT_SECRET) as JwtPayload;
+      const spreadsheetId = await handleOAuthCallback(code as string, decoded.userId);
+      checkAndAwardBadges(decoded.userId, { action: "sheets_connected" });
+      // Redirect back to settings with success
+      res.send(`<html><body><script>window.opener && window.opener.postMessage({type:'sheets-connected',spreadsheetId:'${spreadsheetId}'},'*');window.close();</script><p>Connected! You can close this window.</p></body></html>`);
+    } catch (err: any) {
+      console.error("[Sheets callback error]", err);
+      res.status(500).send("Connection failed. Please try again.");
+    }
+  });
+
+  // GET /api/google-sheets/status — connection status
+  app.get("/api/google-sheets/status", extractUser, (req: Request, res: Response) => {
+    try {
+      const user = storage.getUserById(req.user!.id);
+      res.json({
+        configured: isGoogleSheetsConfigured(),
+        connected: user?.googleSheetsConnected || false,
+        spreadsheetId: user?.googleSheetsSpreadsheetId || null,
+        spreadsheetUrl: user?.googleSheetsSpreadsheetId
+          ? `https://docs.google.com/spreadsheets/d/${user.googleSheetsSpreadsheetId}`
+          : null,
+      });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // POST /api/google-sheets/sync — manual full sync
+  app.post("/api/google-sheets/sync", extractUser, async (req: Request, res: Response) => {
+    try {
+      await fullSync(req.user!.id);
+      res.json({ success: true });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message || "Server error" });
+    }
+  });
+
+  // POST /api/google-sheets/disconnect — remove connection
+  app.post("/api/google-sheets/disconnect", extractUser, (req: Request, res: Response) => {
+    try {
+      storage.disconnectGoogleSheets(req.user!.id);
+      res.json({ success: true });
     } catch (err: any) {
       res.status(500).json({ message: err.message || "Server error" });
     }

@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef, useCallback } from "react";
 import { useAuthFetch } from "@/hooks/use-auth";
-import { ArrowUp, X, Check, GripHorizontal } from "lucide-react";
+import { ArrowUp, X, Check, Plus, MessageSquare, ChevronLeft } from "lucide-react";
 
 interface ChatMessage {
   id?: number;
@@ -18,6 +18,12 @@ interface ChatSheetProps {
   initialMessage?: string;
 }
 
+interface ThreadItem {
+  date: string;
+  messageCount: number;
+  lastMessage: string;
+}
+
 export default function ChatSheet({ isOpen, onClose, initialMessage }: ChatSheetProps) {
   const authFetch = useAuthFetch();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -26,11 +32,28 @@ export default function ChatSheet({ isOpen, onClose, initialMessage }: ChatSheet
   const [initialSent, setInitialSent] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const [view, setView] = useState<"threads" | "chat">("threads");
+  const [threads, setThreads] = useState<ThreadItem[]>([]);
+  const [activeDate, setActiveDate] = useState<string>(new Date().toISOString().split("T")[0]);
 
-  // Load today's chat history when opened
+  // Load threads when opened
   useEffect(() => {
     if (!isOpen) return;
-    authFetch("GET", "/api/chat/messages")
+    authFetch("GET", "/api/chat/threads")
+      .then((r) => r.json())
+      .then((data) => setThreads(data.threads || []))
+      .catch(() => {});
+    // If there's an initial message, go straight to chat
+    if (initialMessage) {
+      setView("chat");
+      setActiveDate(new Date().toISOString().split("T")[0]);
+    }
+  }, [isOpen, authFetch, initialMessage]);
+
+  // Load messages for active date
+  useEffect(() => {
+    if (!isOpen || view !== "chat") return;
+    authFetch("GET", `/api/chat/messages?date=${activeDate}`)
       .then((r) => r.json())
       .then((data) => {
         const mapped = (data.messages || []).map((m: any) => {
@@ -46,7 +69,18 @@ export default function ChatSheet({ isOpen, onClose, initialMessage }: ChatSheet
         setMessages(mapped);
       })
       .catch(() => {});
-  }, [isOpen, authFetch]);
+  }, [isOpen, authFetch, view, activeDate]);
+
+  const openThread = (date: string) => {
+    setActiveDate(date);
+    setView("chat");
+  };
+
+  const startNewThread = () => {
+    setActiveDate(new Date().toISOString().split("T")[0]);
+    setMessages([]);
+    setView("chat");
+  };
 
   // Auto-send initial message
   useEffect(() => {
@@ -61,14 +95,15 @@ export default function ChatSheet({ isOpen, onClose, initialMessage }: ChatSheet
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading]);
 
-  // Focus input when opened
+  // Focus input when opened, reset view when closed
   useEffect(() => {
     if (isOpen) {
-      setTimeout(() => inputRef.current?.focus(), 300);
+      if (view === "chat") setTimeout(() => inputRef.current?.focus(), 300);
     } else {
       setInitialSent(false);
+      setView("threads");
     }
-  }, [isOpen]);
+  }, [isOpen, view]);
 
   const sendMessage = useCallback(async (text: string) => {
     if (!text.trim() || loading) return;
@@ -138,7 +173,20 @@ export default function ChatSheet({ isOpen, onClose, initialMessage }: ChatSheet
           <div className="flex flex-col items-center pt-2 pb-3 px-4 border-b border-border">
             <div className="w-10 h-1 rounded-full bg-muted mb-3" />
             <div className="w-full flex items-center justify-between">
-              <h2 className="font-display text-lg font-bold text-foreground">Vitallity Chat</h2>
+              <div className="flex items-center gap-2">
+                {view === "chat" && (
+                  <button
+                    onClick={() => setView("threads")}
+                    className="w-8 h-8 rounded-full bg-muted flex items-center justify-center"
+                    data-testid="chat-back-threads"
+                  >
+                    <ChevronLeft className="w-4 h-4 text-foreground" />
+                  </button>
+                )}
+                <h2 className="font-display text-lg font-bold text-foreground">
+                  {view === "threads" ? "Conversations" : "Vitallity Chat"}
+                </h2>
+              </div>
               <button
                 onClick={onClose}
                 className="w-8 h-8 rounded-full bg-muted flex items-center justify-center"
@@ -149,8 +197,53 @@ export default function ChatSheet({ isOpen, onClose, initialMessage }: ChatSheet
             </div>
           </div>
 
+          {/* Thread List View */}
+          {view === "threads" && (
+            <div className="flex-1 overflow-y-auto">
+              <button
+                onClick={startNewThread}
+                className="w-full px-4 py-3 flex items-center gap-3 border-b border-border hover:bg-muted/50 transition-colors"
+                data-testid="new-thread-btn"
+              >
+                <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center">
+                  <Plus className="w-4 h-4 text-primary" />
+                </div>
+                <span className="text-sm font-semibold text-primary">New Conversation</span>
+              </button>
+              {threads.map((t) => {
+                const isToday = t.date === new Date().toISOString().split("T")[0];
+                return (
+                  <button
+                    key={t.date}
+                    onClick={() => openThread(t.date)}
+                    className="w-full px-4 py-3 flex items-center gap-3 border-b border-border hover:bg-muted/50 transition-colors text-left"
+                    data-testid={`thread-${t.date}`}
+                  >
+                    <div className="w-9 h-9 rounded-full bg-muted flex items-center justify-center">
+                      <MessageSquare className="w-4 h-4 text-muted-foreground" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-semibold text-foreground">
+                          {isToday ? "Today" : t.date}
+                        </p>
+                        <span className="text-[10px] text-muted-foreground">{t.messageCount} msgs</span>
+                      </div>
+                      <p className="text-xs text-muted-foreground truncate">{t.lastMessage}</p>
+                    </div>
+                  </button>
+                );
+              })}
+              {threads.length === 0 && (
+                <div className="text-center py-12">
+                  <p className="text-sm text-muted-foreground">No conversations yet. Start one!</p>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Messages */}
-          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
+          {view === "chat" && <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
             {messages.length === 0 && !loading && (
               <div className="text-center py-12">
                 <p className="text-text-mid text-sm">Start a conversation about your health journey.</p>
@@ -237,10 +330,10 @@ export default function ChatSheet({ isOpen, onClose, initialMessage }: ChatSheet
             )}
 
             <div ref={messagesEndRef} />
-          </div>
+          </div>}
 
           {/* Input */}
-          <form onSubmit={handleSubmit} className="px-4 py-3 border-t border-border">
+          {view === "chat" && <form onSubmit={handleSubmit} className="px-4 py-3 border-t border-border">
             <div className="flex items-center gap-2">
               <input
                 ref={inputRef}
@@ -261,7 +354,7 @@ export default function ChatSheet({ isOpen, onClose, initialMessage }: ChatSheet
                 <ArrowUp className="w-5 h-5" />
               </button>
             </div>
-          </form>
+          </form>}
         </div>
       </div>
     </>

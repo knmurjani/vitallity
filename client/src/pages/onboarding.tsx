@@ -357,6 +357,13 @@ const defaultData: OnboardingData = {
 };
 
 // ─── Main Component ──────────────────────────────────────────
+const ENCOURAGING_SUBTITLES: Record<number, string> = {
+  2: "Almost done with the health basics -- you're doing great",
+  4: "Halfway there! Your exercise profile helps us plan smarter",
+  7: "You're in the home stretch -- just goals and milestones left",
+  11: "You did it! Your personalized journey starts now",
+};
+
 export default function Onboarding() {
   const { user, refreshUser } = useAuth();
   const authFetch = useAuthFetch();
@@ -364,6 +371,8 @@ export default function Onboarding() {
   const [data, setData] = useState<OnboardingData>(defaultData);
   const [saving, setSaving] = useState(false);
   const [initialLoaded, setInitialLoaded] = useState(false);
+  const [phaseCelebration, setPhaseCelebration] = useState<string | null>(null);
+  const [prevPhase, setPrevPhase] = useState<number>(0);
 
   // Load existing progress
   useEffect(() => {
@@ -542,16 +551,31 @@ export default function Onboarding() {
         case 10:
           body = { milestones: data.milestones };
           break;
-        case 11:
-          await authFetch("POST", "/api/onboarding/complete");
+        case 11: {
+          const completeRes = await authFetch("POST", "/api/onboarding/complete");
+          const completeData = await completeRes.json();
+          if (completeData.newBadges?.length > 0) {
+            const badge = completeData.newBadges[0];
+            setPhaseCelebration(`${badge.name} -- +${badge.pointsAwarded} pts`);
+            await new Promise(r => setTimeout(r, 2000));
+            setPhaseCelebration(null);
+          }
           await refreshUser();
           return;
+        }
       }
 
       await authFetch("POST", `/api/onboarding/step/${step}`, body);
 
       if (step < 11) {
-        setStep(step + 1);
+        const nextStep = step + 1;
+        const currentPhaseIdx = getPhaseForStep(step);
+        const nextPhaseIdx = getPhaseForStep(nextStep);
+        if (nextPhaseIdx > currentPhaseIdx) {
+          setPhaseCelebration(PHASES[currentPhaseIdx].label);
+          setTimeout(() => setPhaseCelebration(null), 1500);
+        }
+        setStep(nextStep);
       }
     } catch (err) {
       console.error("Save error:", err);
@@ -604,12 +628,40 @@ export default function Onboarding() {
         </div>
 
         {/* Step progress */}
-        <div className="h-[3px] bg-border rounded-full mb-8" data-testid="step-progress">
+        <div className="h-[3px] bg-border rounded-full mb-2" data-testid="step-progress">
           <div
             className="h-full bg-primary rounded-full transition-all duration-300"
             style={{ width: `${(step / 11) * 100}%` }}
           />
         </div>
+
+        {/* Step counter */}
+        <p className="text-xs text-muted-foreground mb-1" data-testid="step-counter">
+          Step {step} of 11 -- {Math.round((step / 11) * 100)}% complete
+        </p>
+
+        {/* Encouraging subtitle */}
+        {ENCOURAGING_SUBTITLES[step] && (
+          <p className="text-xs text-primary font-medium mb-4" data-testid="encouraging-subtitle">
+            {ENCOURAGING_SUBTITLES[step]}
+          </p>
+        )}
+        {!ENCOURAGING_SUBTITLES[step] && <div className="mb-4" />}
+
+        {/* Phase celebration overlay */}
+        {phaseCelebration && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30" data-testid="phase-celebration">
+            <div className="bg-white rounded-2xl p-8 text-center shadow-xl animate-in zoom-in-95 duration-300">
+              <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4">
+                <Check className="w-8 h-8 text-primary" />
+              </div>
+              <h3 className="text-lg font-bold" style={{ fontFamily: "'Playfair Display', serif" }}>
+                {phaseCelebration} complete!
+              </h3>
+              <p className="text-sm text-muted-foreground mt-1">Great progress, keep going</p>
+            </div>
+          </div>
+        )}
 
         {/* Screen content */}
         {step === 1 && <Screen1 data={data} update={update} bmi={bmi} bmiCategory={bmiCategory} bmiColor={bmiColor} />}

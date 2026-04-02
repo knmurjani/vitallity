@@ -19,7 +19,13 @@ import {
   type NotificationPref,
   type PhoneOtp,
   type DailyLog,
+  type Badge,
+  type UserBadge,
+  type UserPoint,
   dailyLogs,
+  badges,
+  userBadges,
+  userPoints,
   users,
   profiles,
   userConditions,
@@ -42,7 +48,7 @@ import {
 } from "@shared/schema";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import Database from "better-sqlite3";
-import { eq, and, desc, between, asc, lt } from "drizzle-orm";
+import { eq, and, desc, between, asc, lt, sql as dsql } from "drizzle-orm";
 
 const sqlite = new Database("data.db");
 sqlite.pragma("journal_mode = WAL");
@@ -309,10 +315,78 @@ function ensureTables() {
       created_at TEXT DEFAULT CURRENT_TIMESTAMP,
       UNIQUE(user_id, date)
     );
+
+    CREATE TABLE IF NOT EXISTS badges (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      slug TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL,
+      description TEXT NOT NULL,
+      icon_type TEXT NOT NULL,
+      category TEXT NOT NULL,
+      points_awarded INTEGER NOT NULL DEFAULT 10,
+      requirement TEXT,
+      tier TEXT NOT NULL DEFAULT 'bronze'
+    );
+
+    CREATE TABLE IF NOT EXISTS user_badges (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      badge_id INTEGER NOT NULL,
+      earned_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS user_points (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      amount INTEGER NOT NULL,
+      reason TEXT NOT NULL,
+      badge_id INTEGER,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
   `);
+
+  // Add columns to users if missing (for upgrades)
+  const addCol = (col: string, type: string) => {
+    try { sqlite.exec(`ALTER TABLE users ADD COLUMN ${col} ${type}`); } catch {}
+  };
+  addCol("tour_completed", "INTEGER DEFAULT 0");
+  addCol("telegram_chat_id", "TEXT");
+  addCol("telegram_linked", "INTEGER DEFAULT 0");
+  addCol("telegram_link_token", "TEXT");
+  addCol("google_sheets_refresh_token", "TEXT");
+  addCol("google_sheets_spreadsheet_id", "TEXT");
+  addCol("google_sheets_connected", "INTEGER DEFAULT 0");
+}
+
+const SEED_BADGES = [
+  { slug: "profile-pioneer", name: "Profile Pioneer", description: "Completed your health profile", iconType: "trophy", category: "onboarding", pointsAwarded: 100, tier: "gold" },
+  { slug: "first-steps", name: "First Steps", description: "Completed the app tour", iconType: "star", category: "onboarding", pointsAwarded: 10, tier: "bronze" },
+  { slug: "first-log", name: "First Log", description: "Logged your first daily entry", iconType: "zap", category: "logging", pointsAwarded: 20, tier: "bronze" },
+  { slug: "week-warrior", name: "Week Warrior", description: "Logged 7 days in a row", iconType: "flame", category: "streak", pointsAwarded: 50, tier: "silver" },
+  { slug: "fortnight-focus", name: "Fortnight Focus", description: "Logged 14 days in a row", iconType: "flame", category: "streak", pointsAwarded: 100, tier: "gold" },
+  { slug: "monthly-master", name: "Monthly Master", description: "Logged 30 days in a row", iconType: "crown", category: "streak", pointsAwarded: 200, tier: "platinum" },
+  { slug: "century-club", name: "Century Club", description: "Logged 100 total entries", iconType: "target", category: "logging", pointsAwarded: 150, tier: "gold" },
+  { slug: "first-checkin", name: "First Check-in", description: "Completed your first check-in", iconType: "heart", category: "logging", pointsAwarded: 15, tier: "bronze" },
+  { slug: "checkin-streak-7", name: "Consistent Checker", description: "7-day check-in streak", iconType: "flame", category: "streak", pointsAwarded: 50, tier: "silver" },
+  { slug: "first-milestone", name: "Goal Setter", description: "Created your first milestone", iconType: "target", category: "milestone", pointsAwarded: 25, tier: "bronze" },
+  { slug: "milestone-complete", name: "Goal Crusher", description: "Completed a milestone", iconType: "trophy", category: "milestone", pointsAwarded: 75, tier: "gold" },
+  { slug: "chat-starter", name: "Chat Starter", description: "Had your first AI coach conversation", iconType: "star", category: "social", pointsAwarded: 10, tier: "bronze" },
+  { slug: "data-exporter", name: "Data Explorer", description: "Connected Google Sheets", iconType: "zap", category: "social", pointsAwarded: 25, tier: "silver" },
+  { slug: "telegram-linked", name: "Stay Connected", description: "Linked Telegram for reminders", iconType: "shield", category: "social", pointsAwarded: 25, tier: "silver" },
+];
+
+function seedBadges() {
+  const stmt = sqlite.prepare(
+    `INSERT OR IGNORE INTO badges (slug, name, description, icon_type, category, points_awarded, tier)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`
+  );
+  for (const b of SEED_BADGES) {
+    stmt.run(b.slug, b.name, b.description, b.iconType, b.category, b.pointsAwarded, b.tier);
+  }
 }
 
 ensureTables();
+seedBadges();
 
 export interface IStorage {
   // Users
@@ -383,6 +457,7 @@ export interface IStorage {
   addChatMessage(userId: number, date: string, role: string, content: string, metadata?: string): ChatMessage;
   getChatMessages(userId: number, date: string): ChatMessage[];
   getRecentChatHistory(userId: number, limit?: number): ChatMessage[];
+  getChatThreads(userId: number): { date: string; messageCount: number; lastMessage: string }[];
 
   // Weekly reviews
   saveWeeklyReview(userId: number, weekStart: string, weekEnd: string, summaryJson: string): WeeklyReview;
@@ -432,6 +507,7 @@ export interface IStorage {
   // Daily Logs
   getDailyLog(userId: number, date: string): DailyLog | undefined;
   getDailyLogs(userId: number, startDate: string, endDate: string): DailyLog[];
+  getAllDailyLogs(userId: number): DailyLog[];
   upsertDailyLog(data: Partial<DailyLog> & { userId: number; date: string }): DailyLog;
 
   // Auth: Google + Phone
@@ -445,6 +521,36 @@ export interface IStorage {
   getLatestPhoneOtp(phone: string): { otp: string; expiresAt: string; verified: boolean | null } | undefined;
   markPhoneOtpVerified(phone: string): void;
   cleanupExpiredOtps(): void;
+
+  // Badges & Points
+  getAllBadges(): Badge[];
+  getBadgeBySlug(slug: string): Badge | undefined;
+  getUserBadges(userId: number): (UserBadge & { badge: Badge })[];
+  hasUserBadge(userId: number, badgeSlug: string): boolean;
+  awardBadge(userId: number, badgeId: number): UserBadge;
+  addPoints(userId: number, amount: number, reason: string, badgeId?: number): void;
+  getTotalPoints(userId: number): number;
+  getPointHistory(userId: number): UserPoint[];
+  getDailyLogStreak(userId: number): number;
+  getDailyLogCount(userId: number): number;
+  getCheckInStreak(userId: number): number;
+
+  // Tour
+  completeTour(userId: number): void;
+
+  // Telegram
+  setTelegramLinkToken(userId: number, token: string): void;
+  findUserByTelegramToken(token: string): User | undefined;
+  linkTelegram(userId: number, chatId: string): void;
+  unlinkTelegram(userId: number): void;
+  getLinkedTelegramUsers(): User[];
+
+  // Google Sheets
+  setGoogleSheetsConnection(userId: number, refreshToken: string, spreadsheetId: string): void;
+  disconnectGoogleSheets(userId: number): void;
+
+  // Context for AI
+  getUserContextData(userId: number): any;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -722,6 +828,23 @@ export class DatabaseStorage implements IStorage {
       .all();
   }
 
+  getChatThreads(userId: number): { date: string; messageCount: number; lastMessage: string }[] {
+    const rows = db.select({
+      date: chatMessages.date,
+      messageCount: dsql<number>`COUNT(*)`,
+      lastMessage: dsql<string>`MAX(${chatMessages.content})`,
+    }).from(chatMessages)
+      .where(eq(chatMessages.userId, userId))
+      .groupBy(chatMessages.date)
+      .orderBy(desc(chatMessages.date))
+      .all();
+    return rows.map(r => ({
+      date: r.date,
+      messageCount: r.messageCount,
+      lastMessage: r.lastMessage || "",
+    }));
+  }
+
   saveWeeklyReview(userId: number, weekStart: string, weekEnd: string, summaryJson: string): WeeklyReview {
     return db.insert(weeklyReviews).values({
       userId,
@@ -941,6 +1064,13 @@ export class DatabaseStorage implements IStorage {
       .all();
   }
 
+  getAllDailyLogs(userId: number): DailyLog[] {
+    return db.select().from(dailyLogs)
+      .where(eq(dailyLogs.userId, userId))
+      .orderBy(asc(dailyLogs.date))
+      .all();
+  }
+
   upsertDailyLog(data: Partial<DailyLog> & { userId: number; date: string }): DailyLog {
     const existing = this.getDailyLog(data.userId, data.date);
     if (existing) {
@@ -1019,6 +1149,183 @@ export class DatabaseStorage implements IStorage {
     db.delete(phoneOtps).where(lt(phoneOtps.expiresAt, now)).run();
   }
 
+  // ==================== BADGES & POINTS ====================
+
+  getAllBadges(): Badge[] {
+    return db.select().from(badges).all();
+  }
+
+  getBadgeBySlug(slug: string): Badge | undefined {
+    return db.select().from(badges).where(eq(badges.slug, slug)).get();
+  }
+
+  getUserBadges(userId: number): (UserBadge & { badge: Badge })[] {
+    const rows = db.select().from(userBadges).where(eq(userBadges.userId, userId)).orderBy(desc(userBadges.earnedAt)).all();
+    return rows.map(ub => {
+      const badge = db.select().from(badges).where(eq(badges.id, ub.badgeId)).get()!;
+      return { ...ub, badge };
+    });
+  }
+
+  hasUserBadge(userId: number, badgeSlug: string): boolean {
+    const badge = this.getBadgeBySlug(badgeSlug);
+    if (!badge) return false;
+    return !!db.select().from(userBadges)
+      .where(and(eq(userBadges.userId, userId), eq(userBadges.badgeId, badge.id)))
+      .get();
+  }
+
+  awardBadge(userId: number, badgeId: number): UserBadge {
+    return db.insert(userBadges).values({
+      userId, badgeId, earnedAt: new Date().toISOString(),
+    }).returning().get();
+  }
+
+  addPoints(userId: number, amount: number, reason: string, badgeId?: number): void {
+    db.insert(userPoints).values({
+      userId, amount, reason,
+      badgeId: badgeId || null,
+      createdAt: new Date().toISOString(),
+    }).run();
+  }
+
+  getTotalPoints(userId: number): number {
+    const result = db.select({ total: dsql<number>`COALESCE(SUM(${userPoints.amount}), 0)` })
+      .from(userPoints).where(eq(userPoints.userId, userId)).get();
+    return result?.total || 0;
+  }
+
+  getPointHistory(userId: number): UserPoint[] {
+    return db.select().from(userPoints).where(eq(userPoints.userId, userId)).orderBy(desc(userPoints.createdAt)).all();
+  }
+
+  getDailyLogStreak(userId: number): number {
+    const logs = db.select({ date: dailyLogs.date }).from(dailyLogs)
+      .where(eq(dailyLogs.userId, userId)).orderBy(desc(dailyLogs.date)).all();
+    if (logs.length === 0) return 0;
+    let streak = 0;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    for (let i = 0; i < logs.length; i++) {
+      const expected = new Date(today);
+      expected.setDate(expected.getDate() - i);
+      const expectedStr = expected.toISOString().split("T")[0];
+      if (logs[i].date === expectedStr) {
+        streak++;
+      } else {
+        break;
+      }
+    }
+    return streak;
+  }
+
+  getDailyLogCount(userId: number): number {
+    const result = db.select({ count: dsql<number>`COUNT(*)` })
+      .from(dailyLogs).where(eq(dailyLogs.userId, userId)).get();
+    return result?.count || 0;
+  }
+
+  getCheckInStreak(userId: number): number {
+    const cis = db.select({ date: checkIns.date }).from(checkIns)
+      .where(eq(checkIns.userId, userId)).orderBy(desc(checkIns.date)).all();
+    if (cis.length === 0) return 0;
+    // Deduplicate by date
+    const uniqueDates = Array.from(new Set(cis.map(c => c.date)));
+    let streak = 0;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    for (let i = 0; i < uniqueDates.length; i++) {
+      const expected = new Date(today);
+      expected.setDate(expected.getDate() - i);
+      const expectedStr = expected.toISOString().split("T")[0];
+      if (uniqueDates[i] === expectedStr) {
+        streak++;
+      } else {
+        break;
+      }
+    }
+    return streak;
+  }
+
+  // ==================== TOUR ====================
+
+  completeTour(userId: number): void {
+    db.update(users).set({ tourCompleted: true }).where(eq(users.id, userId)).run();
+  }
+
+  // ==================== TELEGRAM ====================
+
+  setTelegramLinkToken(userId: number, token: string): void {
+    db.update(users).set({ telegramLinkToken: token }).where(eq(users.id, userId)).run();
+  }
+
+  findUserByTelegramToken(token: string): User | undefined {
+    return db.select().from(users).where(eq(users.telegramLinkToken, token)).get();
+  }
+
+  linkTelegram(userId: number, chatId: string): void {
+    db.update(users).set({
+      telegramChatId: chatId,
+      telegramLinked: true,
+      telegramLinkToken: null,
+    }).where(eq(users.id, userId)).run();
+  }
+
+  unlinkTelegram(userId: number): void {
+    db.update(users).set({
+      telegramChatId: null,
+      telegramLinked: false,
+      telegramLinkToken: null,
+    }).where(eq(users.id, userId)).run();
+  }
+
+  getLinkedTelegramUsers(): User[] {
+    return db.select().from(users).where(eq(users.telegramLinked, true)).all();
+  }
+
+  // ==================== GOOGLE SHEETS ====================
+
+  setGoogleSheetsConnection(userId: number, refreshToken: string, spreadsheetId: string): void {
+    db.update(users).set({
+      googleSheetsRefreshToken: refreshToken,
+      googleSheetsSpreadsheetId: spreadsheetId,
+      googleSheetsConnected: true,
+    }).where(eq(users.id, userId)).run();
+  }
+
+  disconnectGoogleSheets(userId: number): void {
+    db.update(users).set({
+      googleSheetsRefreshToken: null,
+      googleSheetsSpreadsheetId: null,
+      googleSheetsConnected: false,
+    }).where(eq(users.id, userId)).run();
+  }
+
+  // ==================== AI CONTEXT ====================
+
+  getUserContextData(userId: number): any {
+    const profile = this.getProfile(userId);
+    const conditions = this.getConditions(userId);
+    const goals = this.getGoals(userId);
+    const meds = this.getMedications(userId);
+    const today = new Date().toISOString().split("T")[0];
+    const todayLog = this.getDailyLog(userId, today);
+    const streak = this.getDailyLogStreak(userId);
+    const recentCheckins = this.getCheckInsByUser(userId, 7);
+    const moodTrend = recentCheckins
+      .filter(c => c.mood != null)
+      .map(c => ({ date: c.date, mood: c.mood }));
+    return {
+      profile,
+      conditions: conditions.map(c => c.conditionName),
+      goals: goals.map(g => g.goalType),
+      medications: meds.map(m => m.medicationName),
+      todayLog,
+      streak,
+      moodTrend,
+    };
+  }
+
   // ==================== SETTINGS / RESET ====================
 
   resetAllData(userId: number): void {
@@ -1055,8 +1362,12 @@ export class DatabaseStorage implements IStorage {
     db.delete(userConditions).where(eq(userConditions.userId, userId)).run();
     db.delete(profiles).where(eq(profiles.userId, userId)).run();
 
+    // Delete badges and points
+    db.delete(userBadges).where(eq(userBadges.userId, userId)).run();
+    db.delete(userPoints).where(eq(userPoints.userId, userId)).run();
+
     // Reset onboarding
-    db.update(users).set({ onboardingCompleted: false, onboardingStep: 1 }).where(eq(users.id, userId)).run();
+    db.update(users).set({ onboardingCompleted: false, onboardingStep: 1, tourCompleted: false }).where(eq(users.id, userId)).run();
   }
 }
 

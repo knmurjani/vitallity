@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Switch, Route, Router, Redirect } from "wouter";
 import { useHashLocation } from "wouter/use-hash-location";
 import { queryClient } from "./lib/queryClient";
@@ -5,6 +6,9 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/hooks/use-auth";
+import { BadgeProvider } from "@/contexts/badge-context";
+import BadgeNotificationOverlay from "@/components/badge-notification";
+import AppTour from "@/components/app-tour";
 import { Loader2 } from "lucide-react";
 import AuthPage from "@/pages/auth";
 import Onboarding from "@/pages/onboarding";
@@ -13,10 +17,12 @@ import CheckIn from "@/pages/checkin";
 import Settings from "@/pages/settings";
 import MilestoneDetail from "@/pages/milestone-detail";
 import DailyLogPage from "@/pages/daily-log";
+import BadgesPage from "@/pages/badges";
 import NotFound from "@/pages/not-found";
 
 function AppRouter() {
-  const { user, loading } = useAuth();
+  const { user, loading, refreshUser } = useAuth();
+  const [tourDismissed, setTourDismissed] = useState(false);
 
   if (loading) {
     return (
@@ -35,6 +41,18 @@ function AppRouter() {
           <Redirect to="/" />
         </Route>
       </Switch>
+    );
+  }
+
+  // Show tour before onboarding for new users
+  if (!user.tourCompleted && !user.onboardingCompleted && !tourDismissed) {
+    return (
+      <AppTour
+        onComplete={() => {
+          setTourDismissed(true);
+          refreshUser();
+        }}
+      />
     );
   }
 
@@ -59,6 +77,7 @@ function AppRouter() {
       <Route path="/settings" component={Settings} />
       <Route path="/milestone/:id" component={MilestoneDetail} />
       <Route path="/daily-log" component={DailyLogPage} />
+      <Route path="/badges" component={BadgesPage} />
       <Route>
         <Redirect to="/" />
       </Route>
@@ -72,9 +91,12 @@ function App() {
       <TooltipProvider>
         <Toaster />
         <AuthProvider>
-          <Router hook={useHashLocation}>
-            <AppRouter />
-          </Router>
+          <BadgeProvider>
+            <Router hook={useHashLocation}>
+              <AppRouter />
+              <BadgeNotificationOverlay />
+            </Router>
+          </BadgeProvider>
         </AuthProvider>
       </TooltipProvider>
     </QueryClientProvider>
